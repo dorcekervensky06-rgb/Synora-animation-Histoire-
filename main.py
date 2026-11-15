@@ -121,10 +121,20 @@ SYSTEM = (
 def extract_json(raw):
     raw = raw.strip()
     raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw, flags=re.I)
-    start, end = raw.find("{"), raw.rfind("}")
-    if start < 0 or end <= start:
+
+    start = raw.find("{")
+    if start < 0:
         raise ValueError("Repons AI a pa gen JSON.")
-    return json.loads(raw[start:end + 1])
+
+    decoder = json.JSONDecoder()
+
+    try:
+        data, _ = decoder.raw_decode(raw[start:])
+        return data
+    except json.JSONDecodeError as exc:
+        raise ValueError(
+            f"JSON AI a pa valab: {exc}"
+        ) from exc
 
 def validate_script(data):
     if not isinstance(data, dict):
