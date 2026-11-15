@@ -1,0 +1,504 @@
+"""Istwa Videyo: jenere videyo edikatif an Kreyòl Ayisyen.
+
+Pipeline: sijè -> script -> imaj -> videyo ak soutit -> vwa (si odyo Kreyòl bay).
+Enpòtan: sèvis TTS gratis komen yo pa ofri yon vwa natif natal Kreyòl Ayisyen.
+Pou evite yon vwa franse ki ta pase pou Kreyòl, sistèm nan pa fè fallback otomatik.
+San odyo Kreyòl, li pwodui yon VÈSYON PWOVIZWA san vwa ak script/SRT pou anrejistreman.
+"""
+import base64
+import json
+import os
+import pathlib
+import random
+import re
+import subprocess
+import textwrap
+import time
+import urllib.parse
+import wave
+
+import requests
+from PIL import Image, ImageDraw, ImageFont
+
+ROOT = pathlib.Path(__file__).parent
+OUT = ROOT / "output"
+WORK = ROOT / "work"
+STATE = ROOT / "state.json"
+W, H = 720, 1280
+FPS = 25
+TARGET_SECONDS = int(os.environ.get("TARGET_SECONDS", "55"))
+FONT_CANDIDATES = [
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf",
+]
+FONT = next((p for p in FONT_CANDIDATES if pathlib.Path(p).exists()), None)
+IMAGE_TIMEOUT = int(os.environ.get("IMAGE_TIMEOUT", "90"))
+NARRATION_AUDIO_URL = os.environ.get("NARRATION_AUDIO_URL", "").strip()
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
+GEMINI_TTS_MODEL = os.environ.get("GEMINI_TTS_MODEL", "gemini-3.8-flash-tts")
+GEMINI_TTS_VOICE = os.environ.get("GEMINI_TTS_VOICE", "Kore")
+SCRIPT_JSON = os.environ.get("SCRIPT_JSON", "").strip()
+
+
+def log(*args):
+    print(*args, flush=True)
+
+
+def run(command):
+    result = subprocess.run(command, capture_output=True, text=True)
+    if result.returncode:
+        detail = (result.stderr or result.stdout or "Pa gen detay").strip()
+        raise RuntimeError(f"Kòmand echwe ({command[0]}): {detail[-2500:]}")
+    return result.stdout.strip()
+
+
+# ---------- 1. SIJÈ ----------
+def load_topics():
+    topics = json.loads((ROOT / "topics.json").read_text(encoding="utf-8"))
+    flat = [(category, topic) for category, values in topics.items() for topic in values]
+    if not flat:
+        raise ValueError("topics.json pa gen okenn sijè.")
+    return flat
+
+
+def pick_topic():
+    forced = os.environ.get("TOPIC", "").strip()
+    if forced:
+        return "Sijè espesyal", forced, None
+    flat = load_topics()
+    state = json.loads(STATE.read_text(encoding="utf-8")) if STATE.exists() else {"index": 0}
+    idx = int(state.get("index", 0)) % len(flat)
+    category, topic = flat[idx]
+    # Pa sove nouvo pozisyon an jiskaske videyo a fin pwodwi.
+    return category, topic, idx
+
+
+def save_topic_progress(idx):
+    if idx is None:
+        return
+    state = {"index": idx + 1}
+    STATE.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+# ---------- 2. SCRIPT ----------
+def llm(system, user, retries=4):
+    last_error = None
+    for attempt in range(retries):
+        try:
+            response = requests.post(
+                "https://text.pollinations.ai/openai",
+                json={
+                    "model": "openai",
+                    "temperature": 0.55,
+                    "messages": [
+                        {"role": "system", "content": system},
+                        {"role": "user", "content": user},
+                    ],
+                },
+                timeout=(20, 120),
+            )
+            response.raise_for_status()
+            payload = response.json()
+            content = payload["choices"][0]["message"]["content"]
+            if not isinstance(content, str) or not content.strip():
+                raise ValueError("Modèl la voye yon repons vid.")
+            return content
+        except Exception as exc:
+            last_error = exc
+            log("LLM echwe; nouvo tantativ:", exc)
+            if attempt < retries - 1:
+                time.sleep(5 * (attempt + 1))
+    raise RuntimeError(f"Sèvis script la pa reponn apre {retries} tantativ: {last_error}")
+
+
+SYSTEM = (
+    "Ou se yon ekriven kontni edikatif pou piblik ayisyen. Ekri sèlman an Kreyòl Ayisyen "
+    "natirèl, klè, byen òtografye. Rete fidèl ak reyalite istorik ak jewografik. "
+    "Pa envante dat, non, sitasyon oswa chif. Si yon detay pa sèten, pa mete li. "
+    "Reponn sèlman ak JSON valid, san markdown."
+)
+
+
+def extract_json(raw):
+    raw = raw.strip()
+    raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw, flags=re.I)
+    start, end = raw.find("{"), raw.rfind("}")
+    if start < 0 or end <= start:
+        raise ValueError("Repons AI a pa gen JSON.")
+    return json.loads(raw[start:end + 1])
+
+
+def validate_script(data):
+    if not isinstance(data, dict):
+        raise ValueError("Fòma script la pa yon objè JSON.")
+    title = str(data.get("title", "")).strip()
+    caption = str(data.get("caption", "")).strip()
+    scenes = data.get("scenes")
+    hashtags = data.get("hashtags", [])
+    if not title or len(title) > 90:
+        raise ValueError("Tit la vid oswa li twò long.")
+    if not caption:
+        raise ValueError("Deskripsyon Facebook la manke.")
+    if not isinstance(scenes, list) or not 4 <= len(scenes) <= 8:
+        raise ValueError("Script la dwe genyen ant 4 ak 8 sèn.")
+    cleaned = []
+    for number, scene in enumerate(scenes, 1):
+        if not isinstance(scene, dict):
+            raise ValueError(f"Sèn {number} pa gen bon fòma.")
+        narration = str(scene.get("text", "")).strip()
+        image_prompt = str(scene.get("image_prompt", "")).strip()
+        if not narration or not image_prompt:
+            raise ValueError(f"Sèn {number} manke tèks oswa deskripsyon imaj.")
+        cleaned.append({"text": narration, "image_prompt": image_prompt})
+    if not isinstance(hashtags, list):
+        hashtags = []
+    return {
+        "title": title,
+        "scenes": cleaned,
+        "caption": caption,
+        "hashtags": [str(tag).strip() for tag in hashtags if str(tag).strip()][:12],
+    }
+
+
+def build_script(category, topic):
+    if SCRIPT_JSON:
+        return validate_script(json.loads(SCRIPT_JSON))
+    prompt = f"""Kategori: {category}
+Sijè: {topic}
+
+Prepare yon videyo edikatif vètikal 45 a 60 segonn an Kreyòl Ayisyen.
+Reponn ak JSON sa a sèlman:
+{{
+  "title": "tit kout, maksimòm 70 karaktè",
+  "scenes": [
+    {{
+      "text": "1 oswa 2 fraz kout pou naratè a li",
+      "image_prompt": "ENGLISH visual description, historically appropriate, vertical cinematic illustration, no text"
+    }}
+  ],
+  "caption": "deskripsyon Facebook an Kreyòl, ak yon kesyon",
+  "hashtags": ["#Istwa", "#Ayiti"]
+}}
+Mete 6 a 8 sèn. Premye sèn nan dwe atire atansyon. Dènye sèn nan dwe fini ak yon kesyon.
+Pa mete okenn dat oswa chif ou pa kapab konfime. Pa prezante lejand kòm reyalite."""
+    return validate_script(extract_json(llm(SYSTEM, prompt)))
+
+
+# ---------- 3. IMAJ ----------
+def placeholder_image(path, label):
+    image = Image.new("RGB", (W, H), (18, 28, 48))
+    draw = ImageDraw.Draw(image)
+    for y in range(H):
+        shade = int(18 + 35 * y / H)
+        draw.line((0, y, W, y), fill=(shade, shade + 8, shade + 18))
+    # A neutral visual placeholder; it is explicitly flagged as a draft later.
+    draw.ellipse((W // 2 - 110, H // 2 - 110, W // 2 + 110, H // 2 + 110),
+                 outline=(205, 175, 115), width=5)
+    draw.line((W // 2 - 70, H // 2, W // 2 + 70, H // 2),
+              fill=(205, 175, 115), width=5)
+    draw.line((W // 2, H // 2 - 70, W // 2, H // 2 + 70),
+              fill=(205, 175, 115), width=5)
+    image.save(path, "JPEG", quality=88)
+
+
+def make_image(prompt, path, seed):
+    full_prompt = prompt + ", portrait 9:16 composition, no lettering, no watermark"
+    url = (
+        "https://image.pollinations.ai/prompt/"
+        + urllib.parse.quote(full_prompt)
+        + f"?width={W}&height={H}&nologo=true&seed={seed}"
+    )
+    for attempt in range(3):
+        try:
+            response = requests.get(url, timeout=(20, IMAGE_TIMEOUT))
+            content_type = response.headers.get("content-type", "")
+            if response.status_code == 200 and len(response.content) > 4000:
+                from io import BytesIO
+                with Image.open(BytesIO(response.content)) as img:
+                    img.convert("RGB").save(path, "JPEG", quality=92)
+                return True
+            log("Sèvis imaj la pa retounen yon imaj valab:", response.status_code, content_type)
+        except Exception as exc:
+            log("Erè imaj:", exc)
+        if attempt < 2:
+            time.sleep(4 * (attempt + 1))
+    placeholder_image(path, prompt)
+    log("Atansyon: nou mete yon imaj ranplasman pou sèn sa a.")
+    return False
+
+
+# ---------- 4. ODYO KREYÒL ----------
+def save_gemini_audio(audio_data, mime_type, path):
+    """Sove WAV Gemini; si repons lan se PCM brit, ajoute yon antèt WAV."""
+    if isinstance(audio_data, str):
+        audio_data = base64.b64decode(audio_data)
+    if not audio_data or len(audio_data) < 1000:
+        raise ValueError("Gemini TTS pa retounen ase done odyo.")
+    if audio_data[:4] == b"RIFF":
+        path.write_bytes(audio_data)
+    else:
+        # Gemini TTS PCM defaults: 16-bit, mono, 24 kHz.
+        with wave.open(str(path), "wb") as wav_file:
+            wav_file.setnchannels(1)
+            wav_file.setsampwidth(2)
+            wav_file.setframerate(24000)
+            wav_file.writeframes(audio_data)
+    return float(run([
+        "ffprobe", "-v", "error", "-show_entries", "format=duration",
+        "-of", "default=nw=1:nk=1", str(path)
+    ]))
+
+
+def generate_gemini_narration(data, path):
+    """Jenere narasyon an Kreyòl ak Gemini 3.8 Flash TTS."""
+    if not GEMINI_API_KEY:
+        return None
+    try:
+        from google import genai
+        from google.genai import types
+    except ImportError as exc:
+        raise RuntimeError("google-genai pa enstale. Verifye requirements.txt.") from exc
+
+    transcript = "\n\n".join(scene["text"] for scene in data["scenes"])
+    client = genai.Client(api_key=GEMINI_API_KEY)
+    response = client.models.generate_content(
+        model=GEMINI_TTS_MODEL,
+        contents=[{
+            "role": "user",
+            "parts": [{
+                "text": transcript,
+                "speech_metadata": {
+                    "style": (
+                        "Read naturally in Haitian Creole (Kreyòl Ayisyen), "
+                        "with clear Haitian pronunciation, warm and engaging "
+                        "educational narrator delivery. Preserve the exact words; "
+                        "do not translate or switch to French."
+                    )
+                },
+            }],
+        }],
+        config=types.GenerateContentConfig(
+            response_modalities=["AUDIO"],
+            speech_config=types.SpeechConfig(
+                voice_config=types.VoiceConfig(
+                    prebuilt_voice_config=types.PrebuiltVoiceConfig(
+                        voice_name=GEMINI_TTS_VOICE
+                    )
+                )
+            ),
+        ),
+    )
+
+    audio_part = None
+    for candidate in (response.candidates or []):
+        content = getattr(candidate, "content", None)
+        for part in (getattr(content, "parts", None) or []):
+            inline_data = getattr(part, "inline_data", None)
+            if inline_data and getattr(inline_data, "data", None):
+                audio_part = inline_data
+                break
+        if audio_part:
+            break
+    if not audio_part:
+        raise RuntimeError("Gemini TTS pa retounen yon fichye odyo. Verifye API key ak kota a.")
+    seconds = save_gemini_audio(audio_part.data, getattr(audio_part, "mime_type", ""), path)
+    if seconds <= 1:
+        raise ValueError("Gemini TTS retounen yon odyo ki twò kout.")
+    return seconds
+
+
+def download_narration(path):
+    """Pran yon anrejistreman Kreyòl ki deja koresponn ak script la."""
+    local_audio = pathlib.Path(os.environ.get("NARRATION_AUDIO_PATH", ROOT / "narration.mp3"))
+    if NARRATION_AUDIO_URL:
+        response = requests.get(NARRATION_AUDIO_URL, timeout=(20, 120))
+        response.raise_for_status()
+        if len(response.content) < 1000:
+            raise ValueError("Fichye vwa a twò piti oswa li pa valab.")
+        path.write_bytes(response.content)
+    elif local_audio.is_file():
+        path.write_bytes(local_audio.read_bytes())
+    else:
+        return None
+    seconds = float(run([
+        "ffprobe", "-v", "error", "-show_entries", "format=duration",
+        "-of", "default=nw=1:nk=1", str(path)
+    ]))
+    if seconds <= 1:
+        raise ValueError("Anrejistreman Kreyòl la pa gen yon dire valab.")
+    return seconds
+
+
+# ---------- 5. SOUTIT AK MONTAJ ----------
+def allocate_durations(scenes, total_seconds):
+    weights = [max(1, len(scene["text"])) for scene in scenes]
+    total = sum(weights)
+    durations = [total_seconds * weight / total for weight in weights]
+    # Minimum 2.5 s per scene, then normalize to preserve total duration.
+    floor = 2.5
+    if total_seconds >= floor * len(scenes):
+        short = [i for i, value in enumerate(durations) if value < floor]
+        for i in short:
+            deficit = floor - durations[i]
+            durations[i] = floor
+            donors = [j for j in range(len(durations)) if j not in short and durations[j] > floor]
+            available = sum(durations[j] - floor for j in donors)
+            if available:
+                for j in donors:
+                    durations[j] -= deficit * (durations[j] - floor) / available
+    scale = total_seconds / sum(durations)
+    return [value * scale for value in durations]
+
+
+def write_srt(scenes, durations, path):
+    def stamp(seconds):
+        millis = int(round(seconds * 1000))
+        hours, millis = divmod(millis, 3_600_000)
+        minutes, millis = divmod(millis, 60_000)
+        seconds_part, millis = divmod(millis, 1000)
+        return f"{hours:02}:{minutes:02}:{seconds_part:02},{millis:03}"
+    current = 0.0
+    rows = []
+    for index, (scene, length) in enumerate(zip(scenes, durations), 1):
+        rows.extend([
+            str(index),
+            f"{stamp(current)} --> {stamp(current + length)}",
+            scene["text"],
+            "",
+        ])
+        current += length
+    path.write_text("\n".join(rows), encoding="utf-8")
+
+
+def make_scene_clip(image_path, text, seconds, output_path, index):
+    text_file = WORK / f"subtitle_{index}.txt"
+    text_file.write_text("\n".join(textwrap.wrap(text, width=30)), encoding="utf-8")
+    video_filter = (
+        f"scale=1080:1920:force_original_aspect_ratio=increase,"
+        f"crop=1080:1920,zoompan=z='min(zoom+0.0006,1.12)':"
+        f"d=1:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
+        f"s=720x1280:fps={FPS},"
+        f"drawtext=fontfile={FONT or '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'}:"
+        f"textfile={text_file}:fontcolor=white:fontsize=34:line_spacing=8:"
+        "box=1:boxcolor=black@0.62:boxborderw=18:"
+        "x=(w-text_w)/2:y=h-text_h-115"
+    )
+    run([
+        "ffmpeg", "-y", "-loop", "1", "-i", str(image_path),
+        "-t", f"{seconds:.3f}", "-vf", video_filter,
+        "-an", "-c:v", "libx264", "-preset", "veryfast",
+        "-pix_fmt", "yuv420p", "-r", str(FPS), str(output_path),
+    ])
+
+
+def render_video(data, images, voice_path, voice_duration):
+    OUT.mkdir(parents=True, exist_ok=True)
+    WORK.mkdir(parents=True, exist_ok=True)
+    total_seconds = voice_duration if voice_duration else TARGET_SECONDS
+    durations = allocate_durations(data["scenes"], total_seconds)
+    clips = []
+    for index, (scene, image_path, seconds) in enumerate(zip(data["scenes"], images, durations)):
+        clip_path = WORK / f"clip_{index:02}.mp4"
+        make_scene_clip(image_path, scene["text"], seconds, clip_path, index)
+        clips.append(clip_path)
+        log(f"Sèn {index + 1}/{len(data['scenes'])} monte.")
+
+    concat_file = WORK / "concat.txt"
+    concat_file.write_text("".join(f"file '{clip.resolve()}'\n" for clip in clips), encoding="utf-8")
+    silent_video = WORK / "silent.mp4"
+    run([
+        "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_file),
+        "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
+        "-r", str(FPS), str(silent_video),
+    ])
+
+    final_video = OUT / "video.mp4"
+    if voice_path:
+        run([
+            "ffmpeg", "-y", "-i", str(silent_video), "-i", str(voice_path),
+            "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy",
+            "-c:a", "aac", "-b:a", "160k", "-af", "apad",
+            "-shortest", "-movflags", "+faststart", str(final_video),
+        ])
+    else:
+        run([
+            "ffmpeg", "-y", "-i", str(silent_video), "-c:v", "copy",
+            "-movflags", "+faststart", str(final_video),
+        ])
+    return final_video, durations
+
+
+def main():
+    OUT.mkdir(parents=True, exist_ok=True)
+    WORK.mkdir(parents=True, exist_ok=True)
+
+    category, topic, topic_index = pick_topic()
+    log("Sijè:", category, "-", topic)
+
+    data = build_script(category, topic)
+    (OUT / "script.json").write_text(
+        json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    (OUT / "script.txt").write_text(
+        "\n\n".join(f"SÈN {i + 1}\n{scene['text']}" for i, scene in enumerate(data["scenes"])) + "\n",
+        encoding="utf-8",
+    )
+    log("Tit:", data["title"], "|", len(data["scenes"]), "sèn")
+
+    seed = random.randint(1, 10**6)
+    images = []
+    image_results = []
+    for index, scene in enumerate(data["scenes"]):
+        image_path = WORK / f"image_{index:02}.jpg"
+        image_results.append(make_image(scene["image_prompt"], image_path, seed + index))
+        images.append(image_path)
+
+    voice_path = WORK / "narration"
+    voice_duration = (
+        generate_gemini_narration(data, voice_path)
+        if GEMINI_API_KEY else download_narration(voice_path)
+    )
+    if voice_duration:
+        log(f"Narasyon Kreyòl verifye: {voice_duration:.1f} segonn.")
+    else:
+        log("Pa gen API key Gemini ni anrejistreman Kreyòl. N ap pwodui yon VÈSYON PWOVIZWA san vwa.")
+
+    video_path, durations = render_video(data, images, voice_path if voice_duration else None, voice_duration)
+    write_srt(data["scenes"], durations, OUT / "subtitles.srt")
+
+    hashtags = " ".join(data["hashtags"])
+    images_ok = all(image_results)
+    is_final = bool(voice_duration and images_ok)
+    if is_final:
+        status = "VIDEYO FINAL"
+    elif not voice_duration and not images_ok:
+        status = "VÈSYON PWOVIZWA SAN VWA AK IMAJ RANPLASMAN — ANREJISTRE NARASYON KREYÒL LA"
+    elif not voice_duration:
+        status = "VÈSYON PWOVIZWA SAN VWA — ANREJISTRE NARASYON KREYÒL LA"
+    else:
+        status = "VÈSYON PWOVIZWA — GEN IMAJ KI MANKE, VERIFYE YO ANVAN PIBLIKASYON"
+    post = (
+        f"{status}\n\n{data['title']}\n\n{data['caption']}\n\n{hashtags}\n\n"
+        f"--- SCRIPT POU VERIFIKASYON ---\n"
+        + "\n\n".join(f"Sèn {i + 1}: {scene['text']}" for i, scene in enumerate(data["scenes"]))
+        + "\n"
+    )
+    (OUT / "post.txt").write_text(post, encoding="utf-8")
+    release_title = data["title"] if is_final else f"VÈSYON PWOVIZWA - {data['title']}"
+    (OUT / "title.txt").write_text(release_title[:90], encoding="utf-8")
+    save_topic_progress(topic_index)
+
+    video_seconds = float(run([
+        "ffprobe", "-v", "error", "-show_entries", "format=duration",
+        "-of", "default=nw=1:nk=1", str(video_path)
+    ]))
+    log(f"Videyo pare: {video_path} ({video_seconds:.1f} segonn).")
+    log("Estati:", status)
+    if not images_ok:
+        log("Avètisman: omwen yon imaj pa t ka jenere; videyo a pa make kòm final.")
+    if not voice_duration:
+        log("Avètisman: pa gen vwa Kreyòl; videyo a pa make kòm final.")
+
+
+if __name__ == "__main__":
+    main()
