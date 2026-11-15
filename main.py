@@ -189,7 +189,26 @@ Reponn ak JSON sa a sèlman:
 }}
 Mete 6 a 8 sèn. Premye sèn nan dwe atire atansyon. Dènye sèn nan dwe fini ak yon kesyon.
 Pa mete okenn dat oswa chif ou pa kapab konfime. Pa prezante lejand kòm reyalite."""
-    return validate_script(extract_json(llm(SYSTEM, prompt)))
+    for attempt in range(3):
+        try:
+            raw = llm(SYSTEM, prompt)
+            return validate_script(extract_json(raw))
+        except ValueError as exc:
+            log(f"Script JSON pa valab, tantativ {attempt + 1}/3:", exc)
+            if attempt == 2:
+                raise RuntimeError(
+                    "IA a pa rive pwodwi yon script JSON valab apre 3 tantativ."
+                ) from exc
+
+            prompt = f"""Kategori: {category}
+Sijè: {topic}
+
+Rejenere yon script videyo edikatif 30 a 50 segonn an Kreyòl Ayisyen.
+Retounen yon sèl JSON konplè, san markdown.
+Fè 4 sèn sèlman. Kenbe chak tèks kout.
+Estrikti:
+{{"title":"Tit kout","scenes":[{{"text":"Narasyon kout","image_prompt":"English visual description, vertical cinematic image, no text"}}],"caption":"Deskripsyon kout ak yon kesyon","hashtags":["#Istwa","#Ayiti"]}}
+Pa koupe repons lan. Pa ajoute okenn eksplikasyon."""
 
 
 # ---------- 3. IMAJ ----------
