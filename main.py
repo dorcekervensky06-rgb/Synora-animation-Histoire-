@@ -26,7 +26,7 @@ WORK = ROOT / "work"
 STATE = ROOT / "state.json"
 W, H = 720, 1280
 FPS = 25
-TARGET_SECONDS = int(os.environ.get("TARGET_SECONDS", "55"))
+TARGET_SECONDS = int(os.environ.get("TARGET_SECONDS", "45"))
 FONT_CANDIDATES = [
     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
     "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf",
@@ -166,7 +166,7 @@ def build_script(category, topic):
     prompt = f"""Kategori: {category}
 Sijè: {topic}
 
-Prepare yon videyo edikatif vètikal 45 a 60 segonn an Kreyòl Ayisyen.
+Prepare yon videyo edikatif vètikal 30 a 50 segonn an Kreyòl Ayisyen.
 Reponn ak JSON sa a sèlman:
 {{
   "title": "tit kout, maksimòm 70 karaktè",
