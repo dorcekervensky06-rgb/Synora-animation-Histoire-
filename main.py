@@ -118,7 +118,6 @@ SYSTEM = (
     "Reponn sèlman ak JSON valid, san markdown."
 )
 
-
 def extract_json(raw):
     raw = raw.strip()
     raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw, flags=re.I)
@@ -126,7 +125,6 @@ def extract_json(raw):
     if start < 0 or end <= start:
         raise ValueError("Repons AI a pa gen JSON.")
     return json.loads(raw[start:end + 1])
-
 
 def validate_script(data):
     if not isinstance(data, dict):
