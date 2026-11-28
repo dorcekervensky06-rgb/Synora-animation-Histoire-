@@ -1,44 +1,65 @@
-# Istwa Videyo — SYNORA AI
+# Istwa Videyo — SYNORA Animation
 
-Jeneratè videyo edikatif vètikal pou Facebook. Li prepare yon script an Kreyòl Ayisyen, kreye imaj pou sèn yo, jenere narasyon Kreyòl, mete soutit, epi pwodui MP4 ak tèks piblikasyon.
+Jeneratè videyo edikatif vètikal pou Facebook. Li prepare yon istwa an Kreyòl Ayisyen, yon gid vizyèl pèsonaj, imaj sèn nan stil fim anime 3D, narasyon ak yon montaj MP4.
+
+## Direksyon kreyatif
+
+- Pa mete tit, soutit, caption, logo oswa lòt ekriti sou imaj videyo a.
+- Chak sèn dwe montre yon aksyon fizik klè: kouri, mache, pale ak jès, pote objè, louvri pòt, reyaji oswa kominike.
+- Pèsonaj prensipal yo dwe kenbe menm figi, cheve, rad, koulè ak akseswa nan tout sèn yo.
+- Imaj yo dwe gen aparans fim anime 3D pou fanmi, ak ekspresyon vizaj, poz kò, anviwònman detaye ak limyè sinematik.
+- Tit ak deskripsyon rete nan metadata piblikasyon an; yo pa parèt sou videyo a.
+
+**Limit aktyèl:** workflow GitHub la toujou jenere imaj sèn epi fè yon mouvman kamera dous sou yo. Sa pa menm bagay ak animasyon reyèl kote pèsonaj la deplase. Pou jwenn kouri, mache ak jès ki anime toutbon, fòk nou itilize yon modèl image-to-video tankou Wan. Kòd aktyèl la pa dwe prezante yon videyo ak imaj fiks kòm yon desen anime konplè.
+
+## Nouvo chemen gratis: Kaggle + ComfyUI + Wan 2.2 5B
+
+Pou teste animasyon reyèl san Colab ak san sèvis API ki mande peman, pwojè a ka sèvi ak Kaggle Notebooks ak ComfyUI.
+
+- Notebook kominotè ki prepare pou ComfyUI + Wan 2.2 5B: https://github.com/indiser/comfyui-kaggle-setup/blob/main/comfy-kaggle-video-generation.ipynb
+- Depo sous la ak eksplikasyon: https://github.com/indiser/comfyui-kaggle-setup
+- Dokiman ofisyèl Kaggle Notebooks: https://www.kaggle.com/docs/notebooks
+
+### Paramèt ak prekosyon
+
+1. Nan Kaggle, kreye/import notebook la epi chwazi **Settings → Accelerator → GPU**. P100 oswa T4 ka parèt selon kont lan ak disponiblite.
+2. Aktive **Internet** pou telechaje ComfyUI ak modèl yo.
+3. Kouri selil notebook la youn apre lòt. Li enstale ComfyUI, mete modèl Wan 2.2 5B yo epi louvri yon lyen tanporè pou koòdone a.
+4. Kenbe sesyon an aktif pandan jenerasyon an. Lyen tunnel gratis la tanporè.
+5. Sove MP4 ki soti yo anvan sesyon Kaggle la fini.
+
+**Enpòtan:** aksè GPU gratis Kaggle limite epi li ka mete itilizatè a nan yon keu. Disponibilite GPU, VRAM ak tan sesyon an depann de kont lan. Telechajman modèl Wan yo mande anpil espas ak entènèt; notebook referans lan rapòte anviwon 17–18 GB pou fichye prensipal yo. Yon GPU T4 16 GB pa garanti tout workflow la ap mache san erè memwa. Fè tès ak yon ti klip anvan nou eseye yon epizòd 1, 3 oswa 5 minit.
+
+**Sekirite finansye:** chimen sa a pa mande pou konekte okenn API ki peye. Pa aktive billing, pa ajoute kat labank, epi pa itilize okenn sèvis ki mande peman. Kaggle GPU gratis la gen limit; si li pa disponib, tann oswa eseye pita olye ou peye.
 
 ## Vwa Kreyòl otomatik
 
-Pwojè a sèvi ak **Gemini 3.8 Flash TTS**, ki gen sipò ofisyèl pou Kreyòl Ayisyen. Modèl la detekte lang tèks la otomatikman. Vwa default la se `Kore`; ou ka chanje li nan `GEMINI_TTS_VOICE`.
+Pwojè a sèvi ak Gemini Text-to-Speech. Vwa default la se `Kore`; ou ka chanje li nan `GEMINI_TTS_VOICE`. Disponibilite ak kota depann de kont API a.
 
 Pou aktive l:
-1. Kreye yon API key nan Google AI Studio.
+1. Kreye yon API key nan Google AI Studio si w ap itilize Gemini API pou TTS.
 2. Nan depo GitHub la, ale nan **Settings → Secrets and variables → Actions**.
 3. Kreye yon repository secret ki rele egzakteman `GEMINI_API_KEY`.
 4. Mete kle a kòm valè secret la. Pa janm mete kle a dirèkteman nan kòd la.
 
-Gemini 3.8 Flash TTS gen yon nivo gratis nan Gemini API selon paj pri Google la. Itilizasyon gratis la ka gen limit kota, epi Google endike done free-tier yo ka sèvi pou amelyore pwodwi yo. Pa voye enfòmasyon pèsonèl oswa konfidansyèl nan sèvis la.
+Si pa gen `GEMINI_API_KEY` ni anrejistreman Kreyòl, sistèm nan pwodui yon vèsyon pwovizwa san vwa epi li pa make videyo a kòm final.
 
-Si pa gen `GEMINI_API_KEY`, sistèm nan ka itilize yon anrejistreman Kreyòl ki deja egziste (`narration.mp3` nan rasin depo a oswa `narration_url` nan workflow la). Si pa gen youn ni lòt, li pwodui yon **vèsyon pwovizwa san vwa**, epi li pa make videyo a kòm final.
+## Fichye rezilta yo
 
-## Sa workflow la pwodui
-
-Nan chak GitHub Release:
 - `video.mp4` — videyo vètikal 720 × 1280.
-- `script.json` — script estriktire a.
+- `script.json` — script estriktire a, ansanm ak gid aparans pèsonaj yo.
 - `script.txt` — tèks narasyon an.
-- `subtitles.srt` — soutit an Kreyòl.
 - `post.txt` — tit, deskripsyon, hashtag ak script pou verifikasyon.
+- `image_credits.txt` — kredi imaj lè Wikimedia Commons bay yon imaj.
 
-## Enstalasyon sou GitHub
+Pa gen soutit ki boule sou imaj videyo a.
 
-1. Mete `main.py`, `topics.json`, `requirements.txt`, `README.md` ak `.gitignore` nan depo a.
-2. Mete workflow la nan `.github/workflows/video.yml`.
-3. Nan **Settings → Actions → General → Workflow permissions**, aktive **Read and write permissions** si ou vle bot la sove pozisyon sijè a.
-4. Ajoute secret `GEMINI_API_KEY` jan seksyon anlè a esplike.
-5. Nan **Actions → Jenere videyo → Run workflow**, lanse workflow la.
+## Itilizasyon GitHub
 
-## Itilizasyon
-
-- **Pou jenere yon videyo:** Actions → Jenere videyo → Run workflow.
-- **Pou bay yon sijè:** ranpli chan `topic`; kite l vid pou sistèm nan chwazi.
-- **Pou itilize yon anrejistreman pa w:** mete fichye a kòm `narration.mp3` nan rasin depo a oswa bay `narration_url`.
-- **Pou jwenn rezilta yo:** ouvri **Releases** epi telechaje `video.mp4`, `script.json`, `script.txt`, `subtitles.srt` oswa `post.txt`.
+- Ale nan **Actions → SYNORA Animation - Génération vidéo → Run workflow**.
+- Chwazi branch `feature/duree-1-3-5-minutes` pou teste chanjman yo.
+- Bay yon sijè si w vle, epi chwazi dire 1, 3 oswa 5 minit.
+- Rezilta yo parèt nan **Artifacts** nan workflow run lan.
 
 ## Tès lokal
 
@@ -46,19 +67,45 @@ Bezwen Python 3.10+, FFmpeg ak ffprobe.
 
 ```bash
 python -m pip install -r requirements.txt
-python -m unittest discover -s tests -v
+python -m unittest discover -s . -p test_pipeline.py
 python main.py
 ```
 
-Pou TTS lokal, mete `GEMINI_API_KEY` kòm varyab anviwònman. San kle a oswa odyo anrejistre, rezilta a se yon vèsyon pwovizwa san vwa.
+## Kontwòl kalite
 
-## Kontwòl kalite anvan Facebook
-
-Toujou verifye:
-- presizyon dat, non ak evènman yo;
-- fason Kreyòl la pwononse ak ekri;
-- si chak imaj koresponn ak sèn nan;
-- si soutit yo fasil pou li epi byen aliyen ak narasyon an;
-- si videyo a pa gen imaj ranplasman ki pa apwopriye.
+- verifye presizyon dat, non ak evènman yo;
+- verifye Kreyòl la ak pwononsyasyon an;
+- verifye si pèsonaj yo rete menm jan nan tout sèn;
+- verifye si chak imaj montre aksyon ki dekri a;
+- pa pibliye kòm desen anime konplè toutotan pèsonaj yo pa gen mouvman reyèl;
+- pa pibliye si gen imaj ranplasman.
 
 Pwojè a pa pibliye otomatikman sou Facebook. Se moun ki dwe verifye epi pibliye.
+
+## Comparatif des moteurs image-to-video (28 novembre 2026)
+
+Le module `video_providers.py` calcule les estimations de coût sans contacter d'API. Il ne déclenche aucun paiement et ne nécessite aucune clé.
+
+| Fournisseur | Tarif public de référence | Estimation 1 min | 3 min | 5 min |
+|---|---:|---:|---:|---:|
+| Wan 2.2 5B via fal.ai | 0,15 USD / clip de 5 s (720p) | 1,80 USD | 5,40 USD | 9,00 USD |
+| LTX-2.3 Fast | 0,03 USD / seconde (720p) | 1,80 USD | 5,40 USD | 9,00 USD |
+| Wan 2.2 A14B via fal.ai | 0,08 USD / seconde (720p) | 4,80 USD | 14,40 USD | 24,00 USD |
+| Kling | À confirmer | Non estimé | Non estimé | Non estimé |
+
+Ces estimations couvrent uniquement la génération brute. Elles n'incluent pas les images source, les essais supplémentaires, les taxes ou les éventuels frais de stockage/transfert. La facturation réelle dépend des paramètres du fournisseur.
+
+Références tarifaires :
+- Wan 2.2 5B : https://fal.ai/models/fal-ai/wan/v2.2-5b/image-to-video
+- Wan 2.2 A14B : https://fal.ai/models/fal-ai/wan/v2.2-a14b/image-to-video
+- LTX image-to-video : https://docs.ltx.io/pricing/
+- Kling API : https://kling.ai/dev/pricing
+
+**Sécurité financière :** aucun fournisseur vidéo payant n'est connecté au pipeline. Le fournisseur par défaut reste désactivé. Ne pas ajouter de clé API ni activer une génération payante avant validation explicite du budget et du fournisseur.
+
+Pour recalculer les estimations localement :
+
+```bash
+python -c "from video_providers import compare_costs; print(compare_costs(1))"
+python -m unittest discover -s . -p test_pipeline.py
+```
