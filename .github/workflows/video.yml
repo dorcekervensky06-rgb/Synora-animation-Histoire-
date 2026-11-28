@@ -74,6 +74,7 @@ jobs:
           DURATION_MINUTES: ${{ inputs.duration }}
           TOPIC: ${{ inputs.topic }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          USE_GEMINI_API: "false"
         run: python main.py
 
       - name: Publier les fichiers générés comme artefacts
