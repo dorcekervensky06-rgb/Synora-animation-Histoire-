@@ -81,6 +81,40 @@ class PipelineTests(unittest.TestCase):
                 self.assertEqual(audio.getnchannels(), 1)
                 self.assertEqual(audio.getnframes(), 24000)
 
+    def test_render_validation_accepts_valid_portrait_video(self):
+        metadata = {
+            "streams": [
+                {"codec_type": "video", "width": 720, "height": 1280, "duration": "60.0"},
+                {"codec_type": "audio", "duration": "60.2"},
+            ],
+            "format": {"duration": "60.2"},
+        }
+        with patch.object(app, "run", return_value=__import__("json").dumps(metadata)):
+            result = app.validate_rendered_video("video.mp4", require_audio=True)
+        self.assertTrue(result["has_audio"])
+        self.assertEqual(result["video_duration"], 60.0)
+
+    def test_render_validation_rejects_missing_audio(self):
+        metadata = {
+            "streams": [{"codec_type": "video", "width": 720, "height": 1280, "duration": "60"}],
+            "format": {"duration": "60"},
+        }
+        with patch.object(app, "run", return_value=__import__("json").dumps(metadata)):
+            with self.assertRaises(RuntimeError):
+                app.validate_rendered_video("video.mp4", require_audio=True)
+
+    def test_render_validation_rejects_audio_video_drift(self):
+        metadata = {
+            "streams": [
+                {"codec_type": "video", "width": 720, "height": 1280, "duration": "60"},
+                {"codec_type": "audio", "duration": "62"},
+            ],
+            "format": {"duration": "62"},
+        }
+        with patch.object(app, "run", return_value=__import__("json").dumps(metadata)):
+            with self.assertRaises(RuntimeError):
+                app.validate_rendered_video("video.mp4", require_audio=True)
+
     def test_srt_is_written_with_kreyol_text(self):
         with tempfile.TemporaryDirectory() as directory:
             target = pathlib.Path(directory) / "captions.srt"
