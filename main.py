@@ -318,26 +318,54 @@ def make_image(prompt, path, seed):
         except ImportError as exc:
             log("google-genai pa disponib pou imaj:", exc)
 
-    url = (
-        "https://image.pollinations.ai/prompt/"
-        + urllib.parse.quote(full_prompt)
-        + f"?width={W}&height={H}&nologo=true&seed={seed}"
-    )
-    for attempt in range(3):
-        try:
-            response = requests.get(url, timeout=(20, IMAGE_TIMEOUT))
-            content_type = response.headers.get("content-type", "")
-            if response.status_code == 200 and len(response.content) > 4000:
-                from io import BytesIO
-                with Image.open(BytesIO(response.content)) as img:
-                    img.convert("RGB").save(path, "JPEG", quality=92)
-                log("Imaj sekou Pollinations itilize; sèn sa a pap make kòm final.")
-                return False
-            log("Sèvis imaj sekou a pa retounen yon imaj valab:", response.status_code, content_type)
-        except Exception as exc:
-            log("Erè imaj sekou:", exc)
-        if attempt < 2:
-            time.sleep(4 * (attempt + 1))
+    # Fallback san kle API: Wikimedia Commons, ak lisans ki pèmèt reutilizasyon.
+    # Chèche ak kèk mo kle sèlman; pa voye tout deskripsyon long la.
+    stopwords = {"with", "from", "that", "this", "their", "about", "historical", "cinematic",
+                 "realistic", "educational", "image", "illustration", "portrait", "vertical",
+                 "accurate", "scene", "the", "and", "for"}
+    terms = [word for word in re.findall(r"[A-Za-zÀ-ÿ]{3,}", prompt)
+             if word.lower() not in stopwords][:9]
+    search_term = " ".join(terms) or prompt[:70]
+    try:
+        api = "https://commons.wikimedia.org/w/api.php"
+        headers = {"User-Agent": "SYNORAAnimation/1.0 (educational video project)"}
+        params = {
+            "action": "query", "format": "json", "generator": "search",
+            "gsrsearch": search_term, "gsrnamespace": 6, "gsrlimit": 10,
+            "prop": "imageinfo", "iiprop": "url|extmetadata", "iiurlwidth": 1000,
+        }
+        result = requests.get(api, params=params, headers=headers, timeout=(15, 30))
+        result.raise_for_status()
+        pages = result.json().get("query", {}).get("pages", {})
+        for page in pages.values():
+            info = (page.get("imageinfo") or [{}])[0]
+            meta = info.get("extmetadata", {})
+            license_name = meta.get("LicenseShortName", {}).get("value", "")
+            license_lower = re.sub(r"<[^>]+>", "", license_name).strip().lower()
+            if not any(term in license_lower for term in ("public domain", "cc0", "cc by", "cc-by")):
+                continue
+            image_url = info.get("thumburl") or info.get("url")
+            if not image_url:
+                continue
+            download = requests.get(image_url, headers=headers, timeout=(15, IMAGE_TIMEOUT))
+            download.raise_for_status()
+            from io import BytesIO
+            with Image.open(BytesIO(download.content)) as img:
+                img.convert("RGB").save(path, "JPEG", quality=92)
+            title = page.get("title", "Fichye Wikimedia Commons")
+            artist = re.sub(r"<[^>]+>", "", meta.get("Artist", {}).get("value", "Otè pa presize"))
+            license_url = meta.get("LicenseUrl", {}).get("value", "")
+            source_page = "https://commons.wikimedia.org/wiki/" + urllib.parse.quote(title.replace(" ", "_"))
+            credit = f"{title} | {artist} | {license_name} | {license_url} | {source_page}"
+            credits_file = OUT / "image_credits.txt"
+            with credits_file.open("a", encoding="utf-8") as credits:
+                credits.write(credit + "\\n")
+            log("Imaj Commons telechaje; lisans:", license_name, "|", title)
+            return False
+        log("Wikimedia Commons pa jwenn imaj ki gen lisans apwopriye pou:", search_term)
+    except Exception as exc:
+        log("Wikimedia Commons fallback echwe:", exc)
+
     placeholder_image(path, prompt)
     log("Atansyon: nou mete yon imaj ranplasman pou sèn sa a.")
     return False
