@@ -116,11 +116,11 @@ def llm(system, user, retries=4):
 
 
 SYSTEM = (
-    "Ou se yon ekriven kontni edikatif pou piblik ayisyen. Ekri sèlman an Kreyòl Ayisyen "
-    "natirèl, klè, byen òtografye. Rete fidèl ak reyalite istorik ak jewografik. "
-    "Pa envante dat, non, sitasyon oswa chif. Si yon detay pa sèten, pa mete li. "
-    "Ekri tankou yon senaris sinema: chak sèn dwe gen yon aksyon vizib ak konkrè, pa yon deskripsyon abstrè. "
-    "Reponn sèlman ak JSON valid, san markdown."
+    "Ou se yon senaris ak direktè fim anime 3D pou timoun ak fanmi. Ekri sèlman an Kreyòl Ayisyen "
+    "natirèl, klè, byen òtografye. Rete fidèl ak reyalite istorik ak jewografik. Pa envante dat, non, "
+    "sitasyon oswa chif. Chak sèn dwe gen aksyon fizik ki ka wè: kouri, mache, pale ak jès, sote, "
+    "travay, pote objè, louvri pòt, reyaji oswa kominike. Pa ekri sèn kote pèsonaj yo jis kanpe ap poze. "
+    "Kenbe menm aparans pèsonaj yo nan tout sèn. Reponn sèlman ak JSON valid, san markdown."
 )
 
 def extract_json(raw):
@@ -202,24 +202,27 @@ def build_script(category, topic):
     prompt = f"""Kategori: {category}
 Sijè: {topic}
 
-Ekri yon fim dokimantè istorik sinematik vètikal ki dire {DURATION_MINUTES} minit an Kreyòl Ayisyen.
+Ekri yon epizòd fim anime 3D vètikal ki dire {DURATION_MINUTES} minit an Kreyòl Ayisyen, ak ritm, emosyon ak yon istwa fasil pou swiv.
 Kantite mo narasyon an OBLIGATWA: ant {minimum_words} ak {maximum_words} mo; vize {target_words} mo.
-Pou 1 minit, itilize anviwon 6 sèn ak 16-25 mo pa sèn. Pou 3 oswa 5 minit, distribye mo yo regilyèman nan 6-12 sèn.
+Pou 1 minit, itilize anviwon 6 sèn. Pou 3 oswa 5 minit, distribye sèn yo regilyèman.
 Pa konte tit, deskripsyon oswa hashtag nan kantite mo narasyon an.
 Reponn ak JSON valid sèlman:
 {{
-  "title": "tit kout, maksimòm 70 karaktè",
+  "title": "tit pou fichye/piblikasyon sèlman; pa janm mete l sou videyo a",
+  "character_bible": "ENGLISH fixed character designs: character names, face, hair, skin tone, body shape, exact clothes, colors and accessories; identical in every scene",
   "scenes": [
     {{
-      "text": "Narasyon an Kreyòl Ayisyen",
-      "image_prompt": "ENGLISH prompt showing a specific visible historical action in progress, real people physically doing something, expressive body language, historically accurate Haitian setting and clothing, cinematic documentary photography, vertical 9:16, no text, no title, no subtitles, no symbols, no blank background"
+      "text": "Narasyon an Kreyòl Ayisyen ak dyalòg natirèl ki mache ak aksyon an",
+      "image_prompt": "ENGLISH polished stylized 3D animated family adventure film frame; show named characters performing one specific physical action at this exact instant; clear body pose, expressive face, interaction with props and environment, cinematic camera angle and lighting, vertical 9:16, no text, no title, no subtitles, no letters, no logo"
     }}
   ],
   "caption": "deskripsyon Facebook an Kreyòl, ak yon kesyon",
   "hashtags": ["#Istwa", "#Ayiti"]
 }}
-Premye sèn nan dwe kòmanse ak yon aksyon ki frape je. Chak sèn dwe montre yon lòt aksyon ki fè istwa a avanse: pèsonaj k ap mache, pale, travay, reyini, deplase oswa pran desizyon. Pa repete menm imaj la. Pa sèvi ak pòtrè estatik, peyizaj vid, ikon, senbòl oswa imaj abstrè. Dènye sèn nan dwe fini ak yon kesyon.
-Pa mete okenn dat oswa chif ou pa kapab konfime. Pa prezante lejand kòm reyalite."""
+Premye sèn nan dwe antre dirèkteman nan aksyon. Chak sèn dwe montre yon aksyon diferan: pèsonaj yo kouri, mache, pale ak jès, sote, travay, pote bagay, louvri pòt oswa reyaji. Pa itilize pòtrè estatik, pèsonaj k ap poze, peyizaj vid, afich, dyagram oswa senbòl.
+Kenbe menm pèsonaj prensipal yo ak menm figi, cheve, rad, koulè ak akseswa nan tout sèn yo. Chak sèn dwe konekte ak sa ki te pase anvan an.
+Istwa a dwe rete egzak sou reyalite istorik ak jewografik. Pa envante dat, non oswa chif; pa prezante lejand kòm reyalite.
+Pa mete tit, soutit, caption, logo oswa okenn ekriti sou imaj videyo yo. Dènye sèn nan dwe fini ak yon kesyon."""
 
     last_error = None
     for attempt in range(3):
@@ -268,11 +271,11 @@ def placeholder_image(path, label):
 def make_image(prompt, path, seed):
     """Jenere imaj ak Gemini; Pollinations rete kòm sekou ki pa final."""
     full_prompt = (
-        prompt
-        + ", show the exact physical action happening at this moment, people actively doing the described action, "
-        "dynamic body movement, expressive faces, historically accurate Haitian environment and clothing, "
-        "cinematic documentary photograph, portrait 9:16, no lettering, no title, no subtitles, no watermark. "
-        "This must look like a frame captured during a real event, never a poster, title card, icon, symbol, or static portrait."
+        "Create a polished frame from a stylized 3D animated family adventure film, with expressive "
+        "character design, readable silhouettes, detailed 3D environments, cinematic lighting and "
+        "natural rich colors. " + prompt + ". Show the exact physical action in progress, not a posed portrait. "
+        "Preserve the character face, hair, clothing, colors and accessories described in the prompt. "
+        "Vertical 9:16. Absolutely no text, title, subtitles, captions, logos or watermark."
     )
     if GEMINI_API_KEY:
         try:
@@ -657,7 +660,10 @@ def main():
     image_results = []
     for index, scene in enumerate(data["scenes"]):
         image_path = WORK / f"image_{index:02}.jpg"
-        image_results.append(make_image(scene["image_prompt"], image_path, seed + index))
+        character_bible = data.get("character_bible", "").strip()
+        consistent_prompt = (character_bible + ". ") if character_bible else ""
+        consistent_prompt += scene["image_prompt"]
+        image_results.append(make_image(consistent_prompt, image_path, seed + index))
         images.append(image_path)
 
     voice_path = WORK / "narration"
