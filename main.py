@@ -42,6 +42,12 @@ GEMINI_TTS_MODEL = os.environ.get("GEMINI_TTS_MODEL", "gemini-3.8-flash-tts")
 GEMINI_IMAGE_MODEL = os.environ.get("GEMINI_IMAGE_MODEL", "gemini-2.5-flash-image")
 GEMINI_TTS_VOICE = os.environ.get("GEMINI_TTS_VOICE", "Kore")
 SCRIPT_JSON = os.environ.get("SCRIPT_JSON", "").strip()
+USE_GEMINI_API = os.environ.get("USE_GEMINI_API", "false").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def gemini_api_enabled():
+    """Gemini rete etenn jiskaske itilizatè a aktive l klèman."""
+    return USE_GEMINI_API and bool(GEMINI_API_KEY)
 
 
 def log(*args):
@@ -279,7 +285,7 @@ def make_image(prompt, path, seed):
         "Preserve the character face, hair, clothing, colors and accessories described in the prompt. "
         "Vertical 9:16. Absolutely no text, title, subtitles, captions, logos or watermark."
     )
-    if GEMINI_API_KEY:
+    if gemini_api_enabled():
         try:
             from google import genai
             from google.genai import types
@@ -403,7 +409,7 @@ def save_gemini_audio(audio_data, mime_type, path):
 
 def generate_gemini_narration(data, path):
     """Jenere chak sèn apa, mezire dire reyèl li, epi kole odyo yo."""
-    if not GEMINI_API_KEY:
+    if not gemini_api_enabled():
         return None, None
     try:
         from google import genai
@@ -670,7 +676,7 @@ def main():
 
     voice_path = WORK / "narration"
     scene_durations = None
-    if GEMINI_API_KEY:
+    if gemini_api_enabled():
         voice_duration, scene_durations = generate_gemini_narration(data, voice_path)
     else:
         voice_duration = download_narration(voice_path)
