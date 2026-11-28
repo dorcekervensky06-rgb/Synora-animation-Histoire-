@@ -702,9 +702,7 @@ def main():
     elif images_ok:
         status = "VÈSYON PWOVIZWA — IMAJ YO PA ANIME; MOUVMAN PÈSONAJ YO MANKE"
     else:
-        status = "VÈSYON PWOVIZWA SAN VWA AK IMAJ RANPLASMAN — ANREJISTRE NARASYON KREYÒL LA"
-    else:
-        status = "VÈSYON PWOVIZWA — GEN IMAJ KI MANKE, VERIFYE YO ANVAN PIBLIKASYON"
+        status = "VÈSYON PWOVIZWA — GEN IMAJ RANPLASMAN; VERIFYE YO ANVAN PIBLIKASYON"
     post = (
         f"{status}\n\n{data['title']}\n\n{data['caption']}\n\n{hashtags}\n\n"
         f"--- SCRIPT POU VERIFIKASYON ---\n"
