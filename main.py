@@ -687,7 +687,7 @@ def main():
         else:
             log("Nòt: odyo ekstèn nan pa separe pa sèn; dire sèn yo ap estime selon tèks la.")
     else:
-        log("Pa gen API key Gemini ni anrejistreman Kreyòl. N ap pwodui yon VÈSYON PWOVIZWA san vwa.")
+        log("Gemini API pa aktive epi pa gen anrejistreman Kreyòl. N ap pwodui yon VÈSYON PWOVIZWA san vwa.")
 
     video_path, durations = render_video(
         data, images, voice_path if voice_duration else None,
