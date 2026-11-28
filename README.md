@@ -61,3 +61,31 @@ python main.py
 - pa pibliye si gen imaj ranplasman.
 
 Pwojè a pa pibliye otomatikman sou Facebook. Se moun ki dwe verifye epi pibliye.
+
+## Comparatif des moteurs image-to-video (28 novembre 2026)
+
+Le module `video_providers.py` calcule les estimations de coût sans contacter d'API. Il ne déclenche aucun paiement et ne nécessite aucune clé.
+
+| Fournisseur | Tarif public de référence | Estimation 1 min | 3 min | 5 min |
+|---|---:|---:|---:|---:|
+| Wan 2.2 5B via fal.ai | 0,15 USD / clip de 5 s (720p) | 1,80 USD | 5,40 USD | 9,00 USD |
+| LTX-2.3 Fast | 0,03 USD / seconde (720p) | 1,80 USD | 5,40 USD | 9,00 USD |
+| Wan 2.2 A14B via fal.ai | 0,08 USD / seconde (720p) | 4,80 USD | 14,40 USD | 24,00 USD |
+| Kling | À confirmer | Non estimé | Non estimé | Non estimé |
+
+Ces estimations couvrent uniquement la génération brute. Elles n'incluent pas les images source, les essais supplémentaires, les taxes ou les éventuels frais de stockage/transfert. La facturation réelle dépend des paramètres du fournisseur.
+
+Références tarifaires :
+- Wan 2.2 5B : https://fal.ai/models/fal-ai/wan/v2.2-5b/image-to-video
+- Wan 2.2 A14B : https://fal.ai/models/fal-ai/wan/v2.2-a14b/image-to-video
+- LTX image-to-video : https://docs.ltx.io/pricing/
+- Kling API : https://kling.ai/dev/pricing
+
+**Sécurité financière :** aucun fournisseur vidéo n'est encore connecté au pipeline. Le fournisseur par défaut reste désactivé. Ne pas ajouter de clé API ni activer une génération payante avant validation explicite du budget et du fournisseur.
+
+Pour recalculer les estimations localement :
+
+```bash
+python -c "from video_providers import compare_costs; print(compare_costs(1))"
+python -m unittest discover -s . -p test_pipeline.py
+```
