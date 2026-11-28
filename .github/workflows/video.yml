@@ -36,8 +36,9 @@ jobs:
           pip install -r requirements.txt
           
       - name: Exécuter les tests
-        run: python -m unittest discover -s . -p 'test_pipeline.py’
+        run: python -m unittest discover -s . -p test_pipeline.py
 
+      
       - name: Générer la vidéo
         env:
           TARGET_SECONDS: "45"
