@@ -37,6 +37,21 @@ class PipelineTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             app.validate_script(bad)
 
+    def test_narration_length_accepts_one_three_and_five_minutes(self):
+        for minutes, words in ((1, 120), (3, 360), (5, 600)):
+            scenes = [{"text": " ".join(["mo"] * words), "image_prompt": "image"}]
+            self.assertEqual(app.validate_narration_length(scenes, minutes), words)
+
+    def test_narration_length_rejects_too_short_script(self):
+        scenes = [{"text": "mo " * 20, "image_prompt": "image"}]
+        with self.assertRaises(ValueError):
+            app.validate_narration_length(scenes, 1)
+
+    def test_narration_length_rejects_unsupported_duration(self):
+        scenes = [{"text": "mo " * 120, "image_prompt": "image"}]
+        with self.assertRaises(ValueError):
+            app.validate_narration_length(scenes, 2)
+
     def test_scene_durations_sum_to_video_length(self):
         durations = app.allocate_durations(self.script["scenes"], 55)
         self.assertAlmostEqual(sum(durations), 55, places=5)
