@@ -504,6 +504,35 @@ def render_video(data, images, voice_path, voice_duration, scene_durations=None)
     return final_video, durations
 
 
+def validate_rendered_video(video_path, require_audio=True):
+    """Verifye dire, rezolisyon ak prezans odyo nan MP4 final la."""
+    metadata = json.loads(run([
+        "ffprobe", "-v", "error", "-show_streams", "-show_format",
+        "-of", "json", str(video_path)
+    ]))
+    streams = metadata.get("streams", [])
+    video_streams = [item for item in streams if item.get("codec_type") == "video"]
+    audio_streams = [item for item in streams if item.get("codec_type") == "audio"]
+    if not video_streams:
+        raise RuntimeError("MP4 la pa gen okenn tras videyo.")
+    video = video_streams[0]
+    if int(video.get("width", 0)) != 720 or int(video.get("height", 0)) != 1280:
+        raise RuntimeError("Rezolisyon videyo a pa 720x1280.")
+    if require_audio and not audio_streams:
+        raise RuntimeError("MP4 final la pa gen tras odyo.")
+    video_duration = float(video.get("duration") or metadata.get("format", {}).get("duration", 0))
+    if video_duration <= 0:
+        raise RuntimeError("Dire videyo a pa valab.")
+    if audio_streams:
+        audio_duration = float(audio_streams[0].get("duration") or metadata.get("format", {}).get("duration", 0))
+        if audio_duration <= 0 or abs(video_duration - audio_duration) > 0.75:
+            raise RuntimeError(
+                f"Odyo ak videyo pa senkronize: videyo {video_duration:.2f}s, "
+                f"odyo {audio_duration:.2f}s."
+            )
+    return {"video_duration": video_duration, "has_audio": bool(audio_streams)}
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     WORK.mkdir(parents=True, exist_ok=True)
@@ -556,9 +585,11 @@ def main():
     )
     write_srt(data["scenes"], durations, OUT / "subtitles.srt")
 
+    media_check = validate_rendered_video(video_path, require_audio=bool(voice_duration))
+    video_seconds = media_check["video_duration"]
     hashtags = " ".join(data["hashtags"])
     images_ok = all(image_results)
-    is_final = bool(voice_duration and images_ok)
+    is_final = bool(voice_duration and images_ok and media_check["has_audio"])
     if is_final:
         status = "VIDEYO FINAL"
     elif not voice_duration and not images_ok:
@@ -578,11 +609,8 @@ def main():
     (OUT / "title.txt").write_text(release_title[:90], encoding="utf-8")
     save_topic_progress(topic_index)
 
-    video_seconds = float(run([
-        "ffprobe", "-v", "error", "-show_entries", "format=duration",
-        "-of", "default=nw=1:nk=1", str(video_path)
-    ]))
     log(f"Videyo pare: {video_path} ({video_seconds:.1f} segonn).")
+    log("Kontwòl MP4 pase: 720x1280, tras odyo/dire verifye.")
     log("Estati:", status)
     if not images_ok:
         log("Avètisman: omwen yon imaj pa t ka jenere; videyo a pa make kòm final.")
