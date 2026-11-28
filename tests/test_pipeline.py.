@@ -8,7 +8,6 @@ import wave
 
 # Remonte nan rasin repository a pou jwenn main.py
 ROOT = pathlib.Path(__file__).resolve().parent
-
 SPEC = importlib.util.spec_from_file_location(
     "istwa_main", ROOT / "main.py"
 )
