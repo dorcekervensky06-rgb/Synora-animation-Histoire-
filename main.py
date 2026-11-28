@@ -1,6 +1,6 @@
 """Istwa Videyo: jenere videyo edikatif an Kreyòl Ayisyen.
 
-Pipeline: sijè -> script -> imaj -> videyo ak soutit -> vwa (si odyo Kreyòl bay).
+Pipeline: sijè -> senaryo aksyon -> imaj sinematik -> videyo ak vwa Kreyòl. Pa gen tèks ni soutit sou ekran.
 Enpòtan: sèvis TTS gratis komen yo pa ofri yon vwa natif natal Kreyòl Ayisyen.
 Pou evite yon vwa franse ki ta pase pou Kreyòl, sistèm nan pa fè fallback otomatik.
 San odyo Kreyòl, li pwodui yon VÈSYON PWOVIZWA san vwa ak script/SRT pou anrejistreman.
@@ -119,6 +119,7 @@ SYSTEM = (
     "Ou se yon ekriven kontni edikatif pou piblik ayisyen. Ekri sèlman an Kreyòl Ayisyen "
     "natirèl, klè, byen òtografye. Rete fidèl ak reyalite istorik ak jewografik. "
     "Pa envante dat, non, sitasyon oswa chif. Si yon detay pa sèten, pa mete li. "
+    "Ekri tankou yon senaris sinema: chak sèn dwe gen yon aksyon vizib ak konkrè, pa yon deskripsyon abstrè. "
     "Reponn sèlman ak JSON valid, san markdown."
 )
 
@@ -201,7 +202,7 @@ def build_script(category, topic):
     prompt = f"""Kategori: {category}
 Sijè: {topic}
 
-Ekri yon videyo edikatif vètikal ki dire {DURATION_MINUTES} minit an Kreyòl Ayisyen.
+Ekri yon fim dokimantè istorik sinematik vètikal ki dire {DURATION_MINUTES} minit an Kreyòl Ayisyen.
 Kantite mo narasyon an OBLIGATWA: ant {minimum_words} ak {maximum_words} mo; vize {target_words} mo.
 Pou 1 minit, itilize anviwon 6 sèn ak 16-25 mo pa sèn. Pou 3 oswa 5 minit, distribye mo yo regilyèman nan 6-12 sèn.
 Pa konte tit, deskripsyon oswa hashtag nan kantite mo narasyon an.
@@ -211,13 +212,13 @@ Reponn ak JSON valid sèlman:
   "scenes": [
     {{
       "text": "Narasyon an Kreyòl Ayisyen",
-      "image_prompt": "ENGLISH visual description, historically appropriate, vertical cinematic illustration, no text"
+      "image_prompt": "ENGLISH prompt showing a specific visible historical action in progress, real people physically doing something, expressive body language, historically accurate Haitian setting and clothing, cinematic documentary photography, vertical 9:16, no text, no title, no subtitles, no symbols, no blank background"
     }}
   ],
   "caption": "deskripsyon Facebook an Kreyòl, ak yon kesyon",
   "hashtags": ["#Istwa", "#Ayiti"]
 }}
-Premye sèn nan dwe atire atansyon. Dènye sèn nan dwe fini ak yon kesyon.
+Premye sèn nan dwe kòmanse ak yon aksyon ki frape je. Chak sèn dwe montre yon lòt aksyon ki fè istwa a avanse: pèsonaj k ap mache, pale, travay, reyini, deplase oswa pran desizyon. Pa repete menm imaj la. Pa sèvi ak pòtrè estatik, peyizaj vid, ikon, senbòl oswa imaj abstrè. Dènye sèn nan dwe fini ak yon kesyon.
 Pa mete okenn dat oswa chif ou pa kapab konfime. Pa prezante lejand kòm reyalite."""
 
     last_error = None
@@ -239,7 +240,7 @@ Narasyon nan tout chan "text" yo dwe genyen ANT {minimum_words} AK {maximum_word
 Konte mo narasyon yo sèlman. Pa mete tit, caption oswa hashtag nan kalkil la.
 Sèvi ak 6-12 sèn, distribye mo yo regilyèman. Pou 1 minit, anviwon 16-25 mo pa sèn.
 Retounen yon sèl JSON valid, san markdown, ak estrikti:
-{{"title":"Tit kout","scenes":[{{"text":"Narasyon an Kreyòl Ayisyen","image_prompt":"English historically appropriate vertical cinematic image prompt, no text"}}],"caption":"Deskripsyon Facebook an Kreyòl ak yon kesyon","hashtags":["#Istwa","#Ayiti"]}}
+{{"title":"Tit kout","scenes":[{{"text":"Narasyon an Kreyòl Ayisyen","image_prompt":"English prompt showing a concrete visible action in progress, historically accurate Haitian people and setting, cinematic documentary photography, vertical 9:16, no text, no title, no subtitles"}}],"caption":"Deskripsyon Facebook an Kreyòl ak yon kesyon","hashtags":["#Istwa","#Ayiti"]}}
 Pa depase {maximum_words} mo. Pa voye 263 mo oswa yon script twò long. Pa chanje dire a."""
     raise RuntimeError(
         f"IA a pa rive pwodwi yon script ki respekte dire {DURATION_MINUTES} minit "
@@ -268,8 +269,10 @@ def make_image(prompt, path, seed):
     """Jenere imaj ak Gemini; Pollinations rete kòm sekou ki pa final."""
     full_prompt = (
         prompt
-        + ", portrait 9:16 composition, realistic cinematic educational image, "
-        "historically accurate, no lettering, no watermark"
+        + ", show the exact physical action happening at this moment, people actively doing the described action, "
+        "dynamic body movement, expressive faces, historically accurate Haitian environment and clothing, "
+        "cinematic documentary photograph, portrait 9:16, no lettering, no title, no subtitles, no watermark. "
+        "This must look like a frame captured during a real event, never a poster, title card, icon, symbol, or static portrait."
     )
     if GEMINI_API_KEY:
         try:
@@ -545,17 +548,12 @@ def write_srt(scenes, durations, path):
 
 
 def make_scene_clip(image_path, text, seconds, output_path, index):
-    text_file = WORK / f"subtitle_{index}.txt"
-    text_file.write_text("\n".join(textwrap.wrap(text, width=30)), encoding="utf-8")
+    # Imaj la rete pwòp: pa gen tit, soutit oswa lòt tèks sou videyo a.
     video_filter = (
         f"scale=1080:1920:force_original_aspect_ratio=increase,"
         f"crop=1080:1920,zoompan=z='min(zoom+0.0006,1.12)':"
         f"d=1:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
-        f"s=720x1280:fps={FPS},"
-        f"drawtext=fontfile={FONT or '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'}:"
-        f"textfile={text_file}:fontcolor=white:fontsize=34:line_spacing=8:"
-        "box=1:boxcolor=black@0.62:boxborderw=18:"
-        "x=(w-text_w)/2:y=h-text_h-115"
+        f"s=720x1280:fps={FPS}"
     )
     run([
         "ffmpeg", "-y", "-loop", "1", "-i", str(image_path),
@@ -681,7 +679,7 @@ def main():
         data, images, voice_path if voice_duration else None,
         voice_duration, scene_durations
     )
-    write_srt(data["scenes"], durations, OUT / "subtitles.srt")
+    # Pa pwodwi soutit: narasyon ak aksyon vizyèl yo rakonte istwa a.
 
     media_check = validate_rendered_video(video_path, require_audio=bool(voice_duration))
     video_seconds = media_check["video_duration"]
