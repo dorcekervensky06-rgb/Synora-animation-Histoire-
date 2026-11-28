@@ -1,4 +1,3 @@
-
 import importlib.util
 import pathlib
 import tempfile
@@ -6,11 +5,14 @@ import unittest
 from unittest.mock import patch
 import wave
 
-# Remonte nan rasin repository a pou jwenn main.py
-ROOT = pathlib.Path(__file__).resolve().parent.
+# Jwenn rasin repository a pou jwenn main.py
+ROOT = pathlib.Path(__file__).resolve().parent
+
 SPEC = importlib.util.spec_from_file_location(
-    "istwa_main", ROOT / "main.py"
+    "istwa_main",
+    ROOT / "main.py"
 )
+
 app = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(app)
 
@@ -21,10 +23,22 @@ class PipelineTests(unittest.TestCase):
         self.script = {
             "title": "Tès",
             "scenes": [
-                {"text": "Premye sèn nan.", "image_prompt": "Historical illustration"},
-                {"text": "Dezyèm sèn nan.", "image_prompt": "Haiti landscape"},
-                {"text": "Twazyèm sèn nan.", "image_prompt": "Educational art"},
-                {"text": "Dènye sèn nan?", "image_prompt": "History art"},
+                {
+                    "text": "Premye sèn nan.",
+                    "image_prompt": "Historical illustration"
+                },
+                {
+                    "text": "Dezyèm sèn nan.",
+                    "image_prompt": "Haiti landscape"
+                },
+                {
+                    "text": "Twazyèm sèn nan.",
+                    "image_prompt": "Educational art"
+                },
+                {
+                    "text": "Dènye sèn nan?",
+                    "image_prompt": "History art"
+                },
             ],
             "caption": "Yon deskripsyon.",
             "hashtags": ["#Istwa"],
@@ -32,6 +46,7 @@ class PipelineTests(unittest.TestCase):
 
     def test_validate_script_accepts_four_scenes(self):
         result = app.validate_script(self.script)
+
         self.assertEqual(len(result["scenes"]), 4)
         self.assertEqual(result["title"], "Tès")
 
@@ -49,6 +64,7 @@ class PipelineTests(unittest.TestCase):
         durations = app.allocate_durations(
             self.script["scenes"], 55
         )
+
         self.assertAlmostEqual(sum(durations), 55, places=5)
         self.assertTrue(all(value > 0 for value in durations))
 
@@ -80,6 +96,7 @@ class PipelineTests(unittest.TestCase):
             )
 
             content = target.read_text(encoding="utf-8")
+
             self.assertIn("Premye sèn nan.", content)
             self.assertIn(
                 "00:00:06,000 --> 00:00:08,000",
