@@ -171,6 +171,22 @@ def validate_script(data):
     }
 
 
+def validate_narration_length(scenes, duration_minutes):
+    """Verify that the script contains enough words for its selected duration."""
+    if duration_minutes not in (1, 3, 5):
+        raise ValueError("Dire a dwe 1, 3 oswa 5 minit.")
+    word_count = sum(len(scene["text"].split()) for scene in scenes)
+    expected_words = duration_minutes * 120
+    minimum_words = int(expected_words * 0.80)
+    maximum_words = int(expected_words * 1.25)
+    if not minimum_words <= word_count <= maximum_words:
+        raise ValueError(
+            f"Script la gen {word_count} mo; pou {duration_minutes} minit "
+            f"nou bezwen ant {minimum_words} ak {maximum_words} mo."
+        )
+    return word_count
+
+
 def build_script(category, topic):
     if SCRIPT_JSON:
         return validate_script(json.loads(SCRIPT_JSON))
@@ -466,16 +482,12 @@ def main():
     log("Sijè:", category, "-", topic)
 
     data = build_script(category, topic)
-    narration_words = sum(len(scene["text"].split()) for scene in data["scenes"])
-    expected_words = DURATION_MINUTES * 120
-    minimum_words = int(expected_words * 0.80)
-    maximum_words = int(expected_words * 1.25)
-    if not minimum_words <= narration_words <= maximum_words:
+    try:
+        narration_words = validate_narration_length(data["scenes"], DURATION_MINUTES)
+    except ValueError as exc:
         raise RuntimeError(
-            f"Script la gen {narration_words} mo; pou {DURATION_MINUTES} minit "
-            f"nou bezwen ant {minimum_words} ak {maximum_words} mo. "
-            "Nou kanpe pou evite yon videyo ki twò kout oswa twò long."
-        )
+            f"{exc} Nou kanpe pou evite yon videyo ki twò kout oswa twò long."
+        ) from exc
     (OUT / "script.json").write_text(
         json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
