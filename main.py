@@ -302,6 +302,17 @@ def make_image(prompt, path, seed):
                     raise RuntimeError("Gemini pa retounen okenn done imaj.")
                 except Exception as exc:
                     log(f"Gemini Image echwe, tantativ {attempt + 1}/3:", exc)
+                    # A 429 RESOURCE_EXHAUSTED with quota=0 is not transient.
+                    # Stop retrying this model and proceed to the fallback.
+                    error_text = str(exc).lower()
+                    quota_exhausted = (
+                        "resource_exhausted" in error_text
+                        or "quota" in error_text
+                        or "429" in error_text
+                    )
+                    if quota_exhausted:
+                        log("Quota imaj Gemini fini; n ap eseye sèvis sekou a.")
+                        break
                     if attempt < 2:
                         time.sleep(3 * (attempt + 1))
         except ImportError as exc:
@@ -368,6 +379,10 @@ def generate_gemini_narration(data, path):
     scene_durations = []
     scene_files = []
     for index, scene in enumerate(data["scenes"]):
+        # Free-tier Gemini TTS allows only 3 requests per minute.
+        # Space calls so a 6-scene narration does not exceed the rolling limit.
+        if index:
+            time.sleep(21)
         response = client.models.generate_content(
             model=GEMINI_TTS_MODEL,
             contents=[{
