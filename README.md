@@ -10,7 +10,27 @@ Jeneratè videyo edikatif vètikal pou Facebook. Li prepare yon istwa an Kreyòl
 - Imaj yo dwe gen aparans fim anime 3D pou fanmi, ak ekspresyon vizaj, poz kò, anviwònman detaye ak limyè sinematik.
 - Tit ak deskripsyon rete nan metadata piblikasyon an; yo pa parèt sou videyo a.
 
-**Limit aktyèl:** workflow la toujou jenere imaj sèn epi fè yon mouvman kamera dous sou yo. Sa pa menm bagay ak animasyon reyèl kote pèsonaj la deplase. Pou jwenn kouri, mache ak jès ki anime toutbon, fòk nou konekte yon sèvis image-to-video (tankou Veo/Gemini Omni sou Google Cloud) ak kalifikasyon ak pwojè Cloud ki nesesè yo. Kòd aktyèl la pa dwe prezante yon videyo ak imaj fiks kòm yon desen anime konplè.
+**Limit aktyèl:** workflow GitHub la toujou jenere imaj sèn epi fè yon mouvman kamera dous sou yo. Sa pa menm bagay ak animasyon reyèl kote pèsonaj la deplase. Pou jwenn kouri, mache ak jès ki anime toutbon, fòk nou itilize yon modèl image-to-video tankou Wan. Kòd aktyèl la pa dwe prezante yon videyo ak imaj fiks kòm yon desen anime konplè.
+
+## Nouvo chemen gratis: Kaggle + ComfyUI + Wan 2.2 5B
+
+Pou teste animasyon reyèl san Colab ak san sèvis API ki mande peman, pwojè a ka sèvi ak Kaggle Notebooks ak ComfyUI.
+
+- Notebook kominotè ki prepare pou ComfyUI + Wan 2.2 5B: https://github.com/indiser/comfyui-kaggle-setup/blob/main/comfy-kaggle-video-generation.ipynb
+- Depo sous la ak eksplikasyon: https://github.com/indiser/comfyui-kaggle-setup
+- Dokiman ofisyèl Kaggle Notebooks: https://www.kaggle.com/docs/notebooks
+
+### Paramèt ak prekosyon
+
+1. Nan Kaggle, kreye/import notebook la epi chwazi **Settings → Accelerator → GPU**. P100 oswa T4 ka parèt selon kont lan ak disponiblite.
+2. Aktive **Internet** pou telechaje ComfyUI ak modèl yo.
+3. Kouri selil notebook la youn apre lòt. Li enstale ComfyUI, mete modèl Wan 2.2 5B yo epi louvri yon lyen tanporè pou koòdone a.
+4. Kenbe sesyon an aktif pandan jenerasyon an. Lyen tunnel gratis la tanporè.
+5. Sove MP4 ki soti yo anvan sesyon Kaggle la fini.
+
+**Enpòtan:** aksè GPU gratis Kaggle limite epi li ka mete itilizatè a nan yon keu. Disponibilite GPU, VRAM ak tan sesyon an depann de kont lan. Telechajman modèl Wan yo mande anpil espas ak entènèt; notebook referans lan rapòte anviwon 17–18 GB pou fichye prensipal yo. Yon GPU T4 16 GB pa garanti tout workflow la ap mache san erè memwa. Fè tès ak yon ti klip anvan nou eseye yon epizòd 1, 3 oswa 5 minit.
+
+**Sekirite finansye:** chimen sa a pa mande pou konekte okenn API ki peye. Pa aktive billing, pa ajoute kat labank, epi pa itilize okenn sèvis ki mande peman. Kaggle GPU gratis la gen limit; si li pa disponib, tann oswa eseye pita olye ou peye.
 
 ## Vwa Kreyòl otomatik
 
@@ -81,7 +101,7 @@ Références tarifaires :
 - LTX image-to-video : https://docs.ltx.io/pricing/
 - Kling API : https://kling.ai/dev/pricing
 
-**Sécurité financière :** aucun fournisseur vidéo n'est encore connecté au pipeline. Le fournisseur par défaut reste désactivé. Ne pas ajouter de clé API ni activer une génération payante avant validation explicite du budget et du fournisseur.
+**Sécurité financière :** aucun fournisseur vidéo payant n'est connecté au pipeline. Le fournisseur par défaut reste désactivé. Ne pas ajouter de clé API ni activer une génération payante avant validation explicite du budget et du fournisseur.
 
 Pour recalculer les estimations localement :
 
