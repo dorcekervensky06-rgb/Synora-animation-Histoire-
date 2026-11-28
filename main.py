@@ -39,6 +39,7 @@ IMAGE_TIMEOUT = int(os.environ.get("IMAGE_TIMEOUT", "90"))
 NARRATION_AUDIO_URL = os.environ.get("NARRATION_AUDIO_URL", "").strip()
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 GEMINI_TTS_MODEL = os.environ.get("GEMINI_TTS_MODEL", "gemini-3.8-flash-tts")
+GEMINI_IMAGE_MODEL = os.environ.get("GEMINI_IMAGE_MODEL", "gemini-2.5-flash-image")
 GEMINI_TTS_VOICE = os.environ.get("GEMINI_TTS_VOICE", "Kore")
 SCRIPT_JSON = os.environ.get("SCRIPT_JSON", "").strip()
 
@@ -248,7 +249,47 @@ def placeholder_image(path, label):
 
 
 def make_image(prompt, path, seed):
-    full_prompt = prompt + ", portrait 9:16 composition, no lettering, no watermark"
+    """Jenere imaj ak Gemini; Pollinations rete kòm sekou ki pa final."""
+    full_prompt = (
+        prompt
+        + ", portrait 9:16 composition, realistic cinematic educational image, "
+        "historically accurate, no lettering, no watermark"
+    )
+    if GEMINI_API_KEY:
+        try:
+            from google import genai
+            from google.genai import types
+            from io import BytesIO
+            client = genai.Client(api_key=GEMINI_API_KEY)
+            for attempt in range(3):
+                try:
+                    response = client.models.generate_content(
+                        model=GEMINI_IMAGE_MODEL,
+                        contents=full_prompt,
+                        config=types.GenerateContentConfig(
+                            response_modalities=["IMAGE"]
+                        ),
+                    )
+                    for candidate in (response.candidates or []):
+                        content = getattr(candidate, "content", None)
+                        for part in (getattr(content, "parts", None) or []):
+                            inline_data = getattr(part, "inline_data", None)
+                            if inline_data and getattr(inline_data, "data", None):
+                                image_data = inline_data.data
+                                if isinstance(image_data, str):
+                                    image_data = base64.b64decode(image_data)
+                                with Image.open(BytesIO(image_data)) as generated:
+                                    generated.convert("RGB").save(path, "JPEG", quality=92)
+                                log(f"Imaj sèn jenere ak Gemini ({GEMINI_IMAGE_MODEL}).")
+                                return True
+                    raise RuntimeError("Gemini pa retounen okenn done imaj.")
+                except Exception as exc:
+                    log(f"Gemini Image echwe, tantativ {attempt + 1}/3:", exc)
+                    if attempt < 2:
+                        time.sleep(3 * (attempt + 1))
+        except ImportError as exc:
+            log("google-genai pa disponib pou imaj:", exc)
+
     url = (
         "https://image.pollinations.ai/prompt/"
         + urllib.parse.quote(full_prompt)
@@ -262,10 +303,11 @@ def make_image(prompt, path, seed):
                 from io import BytesIO
                 with Image.open(BytesIO(response.content)) as img:
                     img.convert("RGB").save(path, "JPEG", quality=92)
-                return True
-            log("Sèvis imaj la pa retounen yon imaj valab:", response.status_code, content_type)
+                log("Imaj sekou Pollinations itilize; sèn sa a pap make kòm final.")
+                return False
+            log("Sèvis imaj sekou a pa retounen yon imaj valab:", response.status_code, content_type)
         except Exception as exc:
-            log("Erè imaj:", exc)
+            log("Erè imaj sekou:", exc)
         if attempt < 2:
             time.sleep(4 * (attempt + 1))
     placeholder_image(path, prompt)
