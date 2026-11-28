@@ -223,12 +223,13 @@ Pa mete okenn dat oswa chif ou pa kapab konfime. Pa prezante lejand kòm reyalit
             prompt = f"""Kategori: {category}
 Sijè: {topic}
 
-Rejenere yon script videyo edikatif 30 a 50 segonn an Kreyòl Ayisyen.
+Rejenere yon videyo edikatif ki dire anviwon {DURATION_MINUTES} minit an Kreyòl Ayisyen.
+Vize anviwon {DURATION_MINUTES * 120} mo narasyon; li obligatwa pou rete ant {int(DURATION_MINUTES * 96)} ak {int(DURATION_MINUTES * 150)} mo.
 Retounen yon sèl JSON konplè, san markdown.
-Fè 4 sèn sèlman. Kenbe chak tèks kout.
+Mete ant 6 ak 12 sèn, ak narasyon ki ase long pou rive nan kantite mo a.
 Estrikti:
-{{"title":"Tit kout","scenes":[{{"text":"Narasyon kout","image_prompt":"English visual description, vertical cinematic image, no text"}}],"caption":"Deskripsyon kout ak yon kesyon","hashtags":["#Istwa","#Ayiti"]}}
-Pa koupe repons lan. Pa ajoute okenn eksplikasyon."""
+{{"title":"Tit kout","scenes":[{{"text":"Narasyon an Kreyòl Ayisyen","image_prompt":"English visual description, historically accurate, vertical cinematic image, no text"}}],"caption":"Deskripsyon Facebook an Kreyòl ak yon kesyon","hashtags":["#Istwa","#Ayiti"]}}
+Pa koupe repons lan. Pa ajoute okenn eksplikasyon. Pa chanje dire videyo a pou yon dire ki pi kout."""
 
 
 # ---------- 3. IMAJ ----------
@@ -267,7 +268,8 @@ def make_image(prompt, path, seed):
                         model=GEMINI_IMAGE_MODEL,
                         contents=full_prompt,
                         config=types.GenerateContentConfig(
-                            response_modalities=["IMAGE"]
+                            response_modalities=["IMAGE"],
+                            image_config=types.ImageConfig(aspect_ratio="9:16"),
                         ),
                     )
                     for candidate in (response.candidates or []):
@@ -367,16 +369,12 @@ def generate_gemini_narration(data, path):
                     },
                 }],
             }],
-            config=types.GenerateContentConfig(
-                response_modalities=["AUDIO"],
-                speech_config=types.SpeechConfig(
-                    voice_config=types.VoiceConfig(
-                        prebuilt_voice_config=types.PrebuiltVoiceConfig(
-                            voice_name=GEMINI_TTS_VOICE
-                        )
-                    )
-                ),
-            ),
+            config={
+                "response_modalities": ["AUDIO"],
+                "speech_config": {
+                    "voice_config": {"voice": GEMINI_TTS_VOICE}
+                },
+            },
         )
         audio_part = None
         for candidate in (response.candidates or []):
