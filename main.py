@@ -693,13 +693,16 @@ def main():
     video_seconds = media_check["video_duration"]
     hashtags = " ".join(data["hashtags"])
     images_ok = all(image_results)
-    is_final = bool(voice_duration and images_ok and media_check["has_audio"])
-    if is_final:
-        status = "VIDEYO FINAL"
-    elif not voice_duration and not images_ok:
-        status = "VÈSYON PWOVIZWA SAN VWA AK IMAJ RANPLASMAN — ANREJISTRE NARASYON KREYÒL LA"
+    # Still images with a camera zoom are not character animation; never label them final.
+    is_final = False
+    if not voice_duration and not images_ok:
+        status = "VÈSYON PWOVIZWA — SAN VWA, SAN IMAJ KONPLÈ"
     elif not voice_duration:
         status = "VÈSYON PWOVIZWA SAN VWA — ANREJISTRE NARASYON KREYÒL LA"
+    elif images_ok:
+        status = "VÈSYON PWOVIZWA — IMAJ YO PA ANIME; MOUVMAN PÈSONAJ YO MANKE"
+    else:
+        status = "VÈSYON PWOVIZWA SAN VWA AK IMAJ RANPLASMAN — ANREJISTRE NARASYON KREYÒL LA"
     else:
         status = "VÈSYON PWOVIZWA — GEN IMAJ KI MANKE, VERIFYE YO ANVAN PIBLIKASYON"
     post = (
