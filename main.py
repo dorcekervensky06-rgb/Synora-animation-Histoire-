@@ -189,47 +189,62 @@ def validate_narration_length(scenes, duration_minutes):
 
 
 def build_script(category, topic):
+    minimum_words = int(DURATION_MINUTES * 96)
+    maximum_words = int(DURATION_MINUTES * 150)
+    target_words = DURATION_MINUTES * 120
+
     if SCRIPT_JSON:
-        return validate_script(json.loads(SCRIPT_JSON))
+        data = validate_script(json.loads(SCRIPT_JSON))
+        validate_narration_length(data["scenes"], DURATION_MINUTES)
+        return data
+
     prompt = f"""Kategori: {category}
 Sijè: {topic}
 
-Prepare yon videyo edikatif vètikal ki dire anviwon {DURATION_MINUTES} minit an Kreyòl Ayisyen. Vize anviwon {DURATION_MINUTES * 120} mo narasyon (tolere 80% rive 125%).
-Reponn ak JSON sa a sèlman:
+Ekri yon videyo edikatif vètikal ki dire {DURATION_MINUTES} minit an Kreyòl Ayisyen.
+Kantite mo narasyon an OBLIGATWA: ant {minimum_words} ak {maximum_words} mo; vize {target_words} mo.
+Pou 1 minit, itilize anviwon 6 sèn ak 16-25 mo pa sèn. Pou 3 oswa 5 minit, distribye mo yo regilyèman nan 6-12 sèn.
+Pa konte tit, deskripsyon oswa hashtag nan kantite mo narasyon an.
+Reponn ak JSON valid sèlman:
 {{
   "title": "tit kout, maksimòm 70 karaktè",
   "scenes": [
     {{
-      "text": "1 oswa 2 fraz kout pou naratè a li",
+      "text": "Narasyon an Kreyòl Ayisyen",
       "image_prompt": "ENGLISH visual description, historically appropriate, vertical cinematic illustration, no text"
     }}
   ],
   "caption": "deskripsyon Facebook an Kreyòl, ak yon kesyon",
   "hashtags": ["#Istwa", "#Ayiti"]
 }}
-Mete ant 6 ak 12 sèn selon dire a. Chak sèn dwe gen ase narasyon pou rive nan dire total la. Premye sèn nan dwe atire atansyon. Dènye sèn nan dwe fini ak yon kesyon.
+Premye sèn nan dwe atire atansyon. Dènye sèn nan dwe fini ak yon kesyon.
 Pa mete okenn dat oswa chif ou pa kapab konfime. Pa prezante lejand kòm reyalite."""
+
+    last_error = None
     for attempt in range(3):
         try:
             raw = llm(SYSTEM, prompt)
-            return validate_script(extract_json(raw))
-        except ValueError as exc:
-            log(f"Script JSON pa valab, tantativ {attempt + 1}/3:", exc)
-            if attempt == 2:
-                raise RuntimeError(
-                    "IA a pa rive pwodwi yon script JSON valab apre 3 tantativ."
-                ) from exc
-
-            prompt = f"""Kategori: {category}
-Sijè: {topic}
-
-Rejenere yon videyo edikatif ki dire anviwon {DURATION_MINUTES} minit an Kreyòl Ayisyen.
-Vize anviwon {DURATION_MINUTES * 120} mo narasyon; li obligatwa pou rete ant {int(DURATION_MINUTES * 96)} ak {int(DURATION_MINUTES * 150)} mo.
-Retounen yon sèl JSON konplè, san markdown.
-Mete ant 6 ak 12 sèn, ak narasyon ki ase long pou rive nan kantite mo a.
-Estrikti:
-{{"title":"Tit kout","scenes":[{{"text":"Narasyon an Kreyòl Ayisyen","image_prompt":"English visual description, historically accurate, vertical cinematic image, no text"}}],"caption":"Deskripsyon Facebook an Kreyòl ak yon kesyon","hashtags":["#Istwa","#Ayiti"]}}
-Pa koupe repons lan. Pa ajoute okenn eksplikasyon. Pa chanje dire videyo a pou yon dire ki pi kout."""
+            data = validate_script(extract_json(raw))
+            word_count = validate_narration_length(data["scenes"], DURATION_MINUTES)
+            log(f"Longè script valide: {word_count} mo pou {DURATION_MINUTES} minit.")
+            return data
+        except (ValueError, KeyError, TypeError) as exc:
+            last_error = exc
+            log(f"Script la pa respekte kondisyon yo, tantativ {attempt + 1}/3:", exc)
+            if attempt < 2:
+                prompt = f"""Korije script pou sijè: {topic} (kategori: {category}).
+Dire a rete EGZAKTEMAN {DURATION_MINUTES} minit. Dènye tantativ la pa t bon: {exc}
+Ekri yon nouvo script KONPLÈ an Kreyòl Ayisyen, pa sèlman rezime ansyen an.
+Narasyon nan tout chan "text" yo dwe genyen ANT {minimum_words} AK {maximum_words} MO TOTAL; vize {target_words} mo.
+Konte mo narasyon yo sèlman. Pa mete tit, caption oswa hashtag nan kalkil la.
+Sèvi ak 6-12 sèn, distribye mo yo regilyèman. Pou 1 minit, anviwon 16-25 mo pa sèn.
+Retounen yon sèl JSON valid, san markdown, ak estrikti:
+{{"title":"Tit kout","scenes":[{{"text":"Narasyon an Kreyòl Ayisyen","image_prompt":"English historically appropriate vertical cinematic image prompt, no text"}}],"caption":"Deskripsyon Facebook an Kreyòl ak yon kesyon","hashtags":["#Istwa","#Ayiti"]}}
+Pa depase {maximum_words} mo. Pa voye 263 mo oswa yon script twò long. Pa chanje dire a."""
+    raise RuntimeError(
+        f"IA a pa rive pwodwi yon script ki respekte dire {DURATION_MINUTES} minit "
+        f"apre 3 tantativ. Dènye pwoblèm: {last_error}"
+    ) from last_error
 
 
 # ---------- 3. IMAJ ----------
