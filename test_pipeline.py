@@ -52,6 +52,18 @@ class PipelineTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             app.validate_narration_length(scenes, 2)
 
+    def test_scene_durations_match_audio_clips(self):
+        durations = app.validate_scene_durations(self.script["scenes"], [3.1, 4.2, 5.3, 6.4])
+        self.assertEqual(durations, [3.1, 4.2, 5.3, 6.4])
+
+    def test_scene_durations_reject_wrong_scene_count(self):
+        with self.assertRaises(ValueError):
+            app.validate_scene_durations(self.script["scenes"], [2, 3])
+
+    def test_scene_durations_reject_non_positive_values(self):
+        with self.assertRaises(ValueError):
+            app.validate_scene_durations(self.script["scenes"], [2, 3, 4, 0])
+
     def test_scene_durations_sum_to_video_length(self):
         durations = app.allocate_durations(self.script["scenes"], 55)
         self.assertAlmostEqual(sum(durations), 55, places=5)
