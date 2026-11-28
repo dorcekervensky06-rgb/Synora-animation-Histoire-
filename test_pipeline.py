@@ -126,5 +126,36 @@ class PipelineTests(unittest.TestCase):
             self.assertIn("00:00:06,000 --> 00:00:08,000", content)
 
 
+class VideoProviderCostTests(unittest.TestCase):
+    def test_wan_fal_5b_estimates_one_minute_without_api_calls(self):
+        from video_providers import estimate_cost
+        estimate = estimate_cost("wan_fal_5b", 1)
+        self.assertEqual(estimate["estimated_clips"], 12)
+        self.assertEqual(estimate["estimated_usd"], 1.8)
+        self.assertFalse(estimate["api_calls_made"])
+        self.assertFalse(estimate["payment_triggered"])
+
+    def test_ltx_fast_estimates_three_minutes(self):
+        from video_providers import estimate_cost
+        estimate = estimate_cost("ltx_2_3_fast", 3)
+        self.assertEqual(estimate["estimated_usd"], 5.4)
+        self.assertIsNone(estimate["estimated_clips"])
+
+    def test_a14b_estimates_five_minutes(self):
+        from video_providers import estimate_cost
+        estimate = estimate_cost("wan_fal_a14b", 5)
+        self.assertEqual(estimate["estimated_usd"], 24.0)
+
+    def test_unpriced_provider_is_not_assigned_a_fake_cost(self):
+        from video_providers import estimate_cost
+        with self.assertRaises(ValueError):
+            estimate_cost("kling", 1)
+
+    def test_unsupported_duration_is_rejected(self):
+        from video_providers import estimate_cost
+        with self.assertRaises(ValueError):
+            estimate_cost("ltx_2_3_fast", 2)
+
+
 if __name__ == "__main__":
     unittest.main()
