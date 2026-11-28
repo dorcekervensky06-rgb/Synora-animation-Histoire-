@@ -28,11 +28,11 @@ class PipelineTests(unittest.TestCase):
 
 
     def test_gemini_api_is_disabled_by_default_even_when_key_exists(self):
-        with patch.dict("os.environ", {"GEMINI_API_KEY": "test-key"}, clear=True):
+        with patch.object(app, "GEMINI_API_KEY", "test-key"), patch.dict("os.environ", {}, clear=True):
             self.assertFalse(app.gemini_api_enabled())
 
     def test_gemini_api_requires_explicit_opt_in(self):
-        with patch.dict("os.environ", {"GEMINI_API_KEY": "test-key", "USE_GEMINI_API": "true"}, clear=True):
+        with patch.object(app, "GEMINI_API_KEY", "test-key"), patch.dict("os.environ", {"USE_GEMINI_API": "true"}, clear=True):
             self.assertTrue(app.gemini_api_enabled())
 
     def test_gemini_api_stays_disabled_without_key(self):
