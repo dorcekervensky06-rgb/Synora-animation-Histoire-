@@ -26,6 +26,19 @@ class PipelineTests(unittest.TestCase):
             "hashtags": ["#Istwa"],
         }
 
+
+    def test_gemini_api_is_disabled_by_default_even_when_key_exists(self):
+        with patch.dict("os.environ", {"GEMINI_API_KEY": "test-key"}, clear=True):
+            self.assertFalse(app.gemini_api_enabled())
+
+    def test_gemini_api_requires_explicit_opt_in(self):
+        with patch.dict("os.environ", {"GEMINI_API_KEY": "test-key", "USE_GEMINI_API": "true"}, clear=True):
+            self.assertTrue(app.gemini_api_enabled())
+
+    def test_gemini_api_stays_disabled_without_key(self):
+        with patch.dict("os.environ", {"USE_GEMINI_API": "true"}, clear=True):
+            self.assertFalse(app.gemini_api_enabled())
+
     def test_validate_script_accepts_four_scenes(self):
         result = app.validate_script(self.script)
         self.assertEqual(len(result["scenes"]), 4)
