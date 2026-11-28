@@ -296,61 +296,81 @@ def save_gemini_audio(audio_data, mime_type, path):
 
 
 def generate_gemini_narration(data, path):
-    """Jenere narasyon an Kreyòl ak Gemini 3.8 Flash TTS."""
+    """Jenere chak sèn apa, mezire dire reyèl li, epi kole odyo yo."""
     if not GEMINI_API_KEY:
-        return None
+        return None, None
     try:
         from google import genai
         from google.genai import types
     except ImportError as exc:
         raise RuntimeError("google-genai pa enstale. Verifye requirements.txt.") from exc
 
-    transcript = "\n\n".join(scene["text"] for scene in data["scenes"])
     client = genai.Client(api_key=GEMINI_API_KEY)
-    response = client.models.generate_content(
-        model=GEMINI_TTS_MODEL,
-        contents=[{
-            "role": "user",
-            "parts": [{
-                "text": transcript,
-                "speech_metadata": {
-                    "style": (
-                        "Read naturally in Haitian Creole (Kreyòl Ayisyen), "
-                        "with clear Haitian pronunciation, warm and engaging "
-                        "educational narrator delivery. Preserve the exact words; "
-                        "do not translate or switch to French."
-                    )
-                },
+    scene_durations = []
+    scene_files = []
+    for index, scene in enumerate(data["scenes"]):
+        response = client.models.generate_content(
+            model=GEMINI_TTS_MODEL,
+            contents=[{
+                "role": "user",
+                "parts": [{
+                    "text": scene["text"],
+                    "speech_metadata": {
+                        "style": (
+                            "Read naturally in Haitian Creole (Kreyòl Ayisyen), "
+                            "with clear Haitian pronunciation, warm educational "
+                            "narrator delivery. Preserve the exact words; do not "
+                            "translate or switch to French."
+                        )
+                    },
+                }],
             }],
-        }],
-        config=types.GenerateContentConfig(
-            response_modalities=["AUDIO"],
-            speech_config=types.SpeechConfig(
-                voice_config=types.VoiceConfig(
-                    prebuilt_voice_config=types.PrebuiltVoiceConfig(
-                        voice_name=GEMINI_TTS_VOICE
+            config=types.GenerateContentConfig(
+                response_modalities=["AUDIO"],
+                speech_config=types.SpeechConfig(
+                    voice_config=types.VoiceConfig(
+                        prebuilt_voice_config=types.PrebuiltVoiceConfig(
+                            voice_name=GEMINI_TTS_VOICE
+                        )
                     )
-                )
+                ),
             ),
-        ),
-    )
-
-    audio_part = None
-    for candidate in (response.candidates or []):
-        content = getattr(candidate, "content", None)
-        for part in (getattr(content, "parts", None) or []):
-            inline_data = getattr(part, "inline_data", None)
-            if inline_data and getattr(inline_data, "data", None):
-                audio_part = inline_data
+        )
+        audio_part = None
+        for candidate in (response.candidates or []):
+            content = getattr(candidate, "content", None)
+            for part in (getattr(content, "parts", None) or []):
+                inline_data = getattr(part, "inline_data", None)
+                if inline_data and getattr(inline_data, "data", None):
+                    audio_part = inline_data
+                    break
+            if audio_part:
                 break
-        if audio_part:
-            break
-    if not audio_part:
-        raise RuntimeError("Gemini TTS pa retounen yon fichye odyo. Verifye API key ak kota a.")
-    seconds = save_gemini_audio(audio_part.data, getattr(audio_part, "mime_type", ""), path)
-    if seconds <= 1:
-        raise ValueError("Gemini TTS retounen yon odyo ki twò kout.")
-    return seconds
+        if not audio_part:
+            raise RuntimeError(
+                f"Gemini TTS pa retounen odyo pou sèn {index + 1}. "
+                "Nou kanpe pou pa pwodwi yon videyo ki pa konplè."
+            )
+        scene_path = WORK / f"narration_scene_{index:02}.wav"
+        seconds = save_gemini_audio(
+            audio_part.data, getattr(audio_part, "mime_type", ""), scene_path
+        )
+        if seconds <= 0.5:
+            raise ValueError(f"Odyo sèn {index + 1} twò kout.")
+        scene_files.append(scene_path)
+        scene_durations.append(seconds)
+        log(f"Vwa sèn {index + 1}/{len(data['scenes'])}: {seconds:.2f} s.")
+
+    concat_list = WORK / "narration_concat.txt"
+    concat_list.write_text(
+        "".join(f"file '{item.resolve()}'\n" for item in scene_files),
+        encoding="utf-8",
+    )
+    run([
+        "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_list),
+        "-c:a", "pcm_s16le", str(path),
+    ])
+    return sum(scene_durations), scene_durations
 
 
 def download_narration(path):
@@ -396,6 +416,16 @@ def allocate_durations(scenes, total_seconds):
     return [value * scale for value in durations]
 
 
+def validate_scene_durations(scenes, durations):
+    """Asire chak sèn gen dire odyo reyèl ki koresponn ak li."""
+    if not isinstance(durations, (list, tuple)) or len(durations) != len(scenes):
+        raise ValueError("Kantite dire odyo yo pa koresponn ak kantite sèn yo.")
+    cleaned = [float(value) for value in durations]
+    if any(value <= 0 for value in cleaned):
+        raise ValueError("Chak sèn dwe gen yon dire odyo pozitif.")
+    return cleaned
+
+
 def write_srt(scenes, durations, path):
     def stamp(seconds):
         millis = int(round(seconds * 1000))
@@ -437,11 +467,11 @@ def make_scene_clip(image_path, text, seconds, output_path, index):
     ])
 
 
-def render_video(data, images, voice_path, voice_duration):
+def render_video(data, images, voice_path, voice_duration, scene_durations=None):
     OUT.mkdir(parents=True, exist_ok=True)
     WORK.mkdir(parents=True, exist_ok=True)
     total_seconds = voice_duration if voice_duration else TARGET_SECONDS
-    durations = allocate_durations(data["scenes"], total_seconds)
+    durations = validate_scene_durations(data["scenes"], scene_durations) if scene_durations else allocate_durations(data["scenes"], total_seconds)
     clips = []
     for index, (scene, image_path, seconds) in enumerate(zip(data["scenes"], images, durations)):
         clip_path = WORK / f"clip_{index:02}.mp4"
@@ -506,16 +536,24 @@ def main():
         images.append(image_path)
 
     voice_path = WORK / "narration"
-    voice_duration = (
-        generate_gemini_narration(data, voice_path)
-        if GEMINI_API_KEY else download_narration(voice_path)
-    )
+    scene_durations = None
+    if GEMINI_API_KEY:
+        voice_duration, scene_durations = generate_gemini_narration(data, voice_path)
+    else:
+        voice_duration = download_narration(voice_path)
     if voice_duration:
         log(f"Narasyon Kreyòl verifye: {voice_duration:.1f} segonn.")
+        if scene_durations:
+            log("Soutit ak dire chak sèn ap suiv dire odyo Gemini reyèl la.")
+        else:
+            log("Nòt: odyo ekstèn nan pa separe pa sèn; dire sèn yo ap estime selon tèks la.")
     else:
         log("Pa gen API key Gemini ni anrejistreman Kreyòl. N ap pwodui yon VÈSYON PWOVIZWA san vwa.")
 
-    video_path, durations = render_video(data, images, voice_path if voice_duration else None, voice_duration)
+    video_path, durations = render_video(
+        data, images, voice_path if voice_duration else None,
+        voice_duration, scene_durations
+    )
     write_srt(data["scenes"], durations, OUT / "subtitles.srt")
 
     hashtags = " ".join(data["hashtags"])
