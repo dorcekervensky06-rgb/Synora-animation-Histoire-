@@ -368,7 +368,7 @@ def generate_gemini_narration(data, path):
     )
     run([
         "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_list),
-        "-c:a", "pcm_s16le", str(path),
+        "-c:a", "pcm_s16le", "-f", "wav", str(path),
     ])
     return sum(scene_durations), scene_durations
 
