@@ -146,6 +146,7 @@ def validate_script(data):
         raise ValueError("Fòma script la pa yon objè JSON.")
     title = str(data.get("title", "")).strip()
     caption = str(data.get("caption", "")).strip()
+    character_bible = str(data.get("character_bible", "")).strip()
     scenes = data.get("scenes")
     hashtags = data.get("hashtags", [])
     if not title or len(title) > 90:
