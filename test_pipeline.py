@@ -15,6 +15,7 @@ class PipelineTests(unittest.TestCase):
     def setUp(self):
         self.script = {
             "title": "Tès",
+            "character_bible": "A consistent 3D animated character wearing a red shirt.",
             "scenes": [
                 {"text": "Premye sèn nan.", "image_prompt": "Historical illustration"},
                 {"text": "Dezyèm sèn nan.", "image_prompt": "Haiti landscape"},
@@ -29,6 +30,7 @@ class PipelineTests(unittest.TestCase):
         result = app.validate_script(self.script)
         self.assertEqual(len(result["scenes"]), 4)
         self.assertEqual(result["title"], "Tès")
+        self.assertEqual(result["character_bible"], "A consistent 3D animated character wearing a red shirt.")
 
     def test_validate_script_rejects_missing_image_prompt(self):
         bad = dict(self.script)
