@@ -167,6 +167,7 @@ def validate_script(data):
         hashtags = []
     return {
         "title": title,
+        "character_bible": character_bible,
         "scenes": cleaned,
         "caption": caption,
         "hashtags": [str(tag).strip() for tag in hashtags if str(tag).strip()][:12],
