@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 import wave
 
-ROOT = pathlib.Path(__file__).resolve().parents[1]
+ROOT = pathlib.Path(__file__).resolve().parent
 SPEC = importlib.util.spec_from_file_location("istwa_main", ROOT / "main.py")
 app = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(app)
