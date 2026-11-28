@@ -26,7 +26,10 @@ WORK = ROOT / "work"
 STATE = ROOT / "state.json"
 W, H = 720, 1280
 FPS = 25
-TARGET_SECONDS = int(os.environ.get("TARGET_SECONDS", "45"))
+DURATION_MINUTES = int(os.environ.get("DURATION_MINUTES", "1"))
+if DURATION_MINUTES not in (1, 3, 5):
+    raise ValueError("DURATION_MINUTES dwe 1, 3 oswa 5.")
+TARGET_SECONDS = DURATION_MINUTES * 60
 FONT_CANDIDATES = [
     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
     "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf",
@@ -147,8 +150,8 @@ def validate_script(data):
         raise ValueError("Tit la vid oswa li twò long.")
     if not caption:
         raise ValueError("Deskripsyon Facebook la manke.")
-    if not isinstance(scenes, list) or not 4 <= len(scenes) <= 8:
-        raise ValueError("Script la dwe genyen ant 4 ak 8 sèn.")
+    if not isinstance(scenes, list) or not 4 <= len(scenes) <= 12:
+        raise ValueError("Script la dwe genyen ant 4 ak 12 sèn.")
     cleaned = []
     for number, scene in enumerate(scenes, 1):
         if not isinstance(scene, dict):
@@ -174,7 +177,7 @@ def build_script(category, topic):
     prompt = f"""Kategori: {category}
 Sijè: {topic}
 
-Prepare yon videyo edikatif vètikal 30 a 50 segonn an Kreyòl Ayisyen.
+Prepare yon videyo edikatif vètikal ki dire anviwon {DURATION_MINUTES} minit an Kreyòl Ayisyen. Vize anviwon {DURATION_MINUTES * 120} mo narasyon (tolere 80% rive 125%).
 Reponn ak JSON sa a sèlman:
 {{
   "title": "tit kout, maksimòm 70 karaktè",
@@ -187,7 +190,7 @@ Reponn ak JSON sa a sèlman:
   "caption": "deskripsyon Facebook an Kreyòl, ak yon kesyon",
   "hashtags": ["#Istwa", "#Ayiti"]
 }}
-Mete 6 a 8 sèn. Premye sèn nan dwe atire atansyon. Dènye sèn nan dwe fini ak yon kesyon.
+Mete ant 6 ak 12 sèn selon dire a. Chak sèn dwe gen ase narasyon pou rive nan dire total la. Premye sèn nan dwe atire atansyon. Dènye sèn nan dwe fini ak yon kesyon.
 Pa mete okenn dat oswa chif ou pa kapab konfime. Pa prezante lejand kòm reyalite."""
     for attempt in range(3):
         try:
@@ -463,6 +466,16 @@ def main():
     log("Sijè:", category, "-", topic)
 
     data = build_script(category, topic)
+    narration_words = sum(len(scene["text"].split()) for scene in data["scenes"])
+    expected_words = DURATION_MINUTES * 120
+    minimum_words = int(expected_words * 0.80)
+    maximum_words = int(expected_words * 1.25)
+    if not minimum_words <= narration_words <= maximum_words:
+        raise RuntimeError(
+            f"Script la gen {narration_words} mo; pou {DURATION_MINUTES} minit "
+            f"nou bezwen ant {minimum_words} ak {maximum_words} mo. "
+            "Nou kanpe pou evite yon videyo ki twò kout oswa twò long."
+        )
     (OUT / "script.json").write_text(
         json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
