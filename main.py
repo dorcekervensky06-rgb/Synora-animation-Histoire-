@@ -42,12 +42,10 @@ GEMINI_TTS_MODEL = os.environ.get("GEMINI_TTS_MODEL", "gemini-3.8-flash-tts")
 GEMINI_IMAGE_MODEL = os.environ.get("GEMINI_IMAGE_MODEL", "gemini-2.5-flash-image")
 GEMINI_TTS_VOICE = os.environ.get("GEMINI_TTS_VOICE", "Kore")
 SCRIPT_JSON = os.environ.get("SCRIPT_JSON", "").strip()
-USE_GEMINI_API = os.environ.get("USE_GEMINI_API", "false").strip().lower() in {"1", "true", "yes", "on"}
-
-
 def gemini_api_enabled():
     """Gemini rete etenn jiskaske itilizatè a aktive l klèman."""
-    return USE_GEMINI_API and bool(GEMINI_API_KEY)
+    enabled = os.environ.get("USE_GEMINI_API", "false").strip().lower()
+    return enabled in {"1", "true", "yes", "on"} and bool(GEMINI_API_KEY)
 
 
 def log(*args):
